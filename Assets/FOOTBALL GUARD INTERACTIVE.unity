@@ -155,18 +155,40 @@ MonoBehaviour:
   bodySourceManager: {fileID: 0}
   port: 5005
   kinectHorizontalPadding: 0.22
-  kinectTopPadding: 0.15
+  kinectTopPadding: 0.153
   kinectBottomPadding: 0.2
   mirrorKinectHorizontal: 0
   swapKinectHands: 0
   maxKinectStepPerFrame: 0.07
+  enableStartupCalibration: 1
+  useLedWallMountCalibrationBase: 1
+  ledWallWidthMeters: 6
+  ledWallHeightMeters: 3.5
+  kinectMountHeightMeters: 3.5
+  playerUseDistanceMinMeters: 1.8
+  playerUseDistanceMaxMeters: 2
+  targetPlayerDistanceMeters: 2
+  distanceToleranceMeters: 0.45
+  kinectDownTiltDegrees: 60
+  autoEstimateDownTilt: 1
+  venueBaseBlend: 0.6
+  calibrationDuration: 1.6
+  calibrationMinSamples: 45
+  calibrationHorizontalMargin: 0.12
+  calibrationTopMargin: 0.08
+  calibrationBottomMargin: 0.12
+  autoApplyCalibratedBounds: 1
+  autoTuneStabilizationFromCalibration: 1
+  calibrationDeadZoneMultiplier: 1.8
+  calibrationMaxStepMultiplier: 5
+  calibrationTeleportMultiplier: 10
   enableCalibrationHotkeys: 1
   toggleMirrorHotkey: 282
   toggleSwapHandsHotkey: 283
   logCalibrationHotkey: 284
-  logKinectHandDebug: 0
+  logKinectHandDebug: 1
   debugLogInterval: 0.25
-  smoothing: 0.88
+  smoothing: 0.853
   kinectJitterDeadZone: 0.015
   kinectTeleportDistance: 0.25
   stabilizeCloseHands: 1
@@ -181,6 +203,18 @@ MonoBehaviour:
   hasElbows: 0
   isVisible: 0
   lastPacketTime: 0
+  calibrationState: 0
+  calibrationProgress01: 0
+  calibrationCollectedSamples: 0
+  measuredPlayerDistanceMeters: 0
+  measuredPlayerGroundDistanceMeters: 0
+  isPlayerDistanceAcceptable: 0
+  estimatedKinectDownTiltDegrees: 0
+  calibratedBodyCenterX: 0
+  calibratedHalfWidthMeters: 0.6
+  calibratedTopY: 1.8
+  calibratedBottomY: 0.4
+  measuredKinectJitter: 0.01
 --- !u!4 &179260536
 Transform:
   m_ObjectHideFlags: 0

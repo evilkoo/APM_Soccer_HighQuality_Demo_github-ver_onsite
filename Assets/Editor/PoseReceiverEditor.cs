@@ -94,6 +94,29 @@ public class PoseReceiverEditor : Editor
         destination.kinectJitterDeadZone = source.kinectJitterDeadZone;
         destination.kinectTeleportDistance = source.kinectTeleportDistance;
 
+        destination.enableStartupCalibration = source.enableStartupCalibration;
+        destination.useLedWallMountCalibrationBase = source.useLedWallMountCalibrationBase;
+        destination.ledWallWidthMeters = source.ledWallWidthMeters;
+        destination.ledWallHeightMeters = source.ledWallHeightMeters;
+        destination.kinectMountHeightMeters = source.kinectMountHeightMeters;
+        destination.playerUseDistanceMinMeters = source.playerUseDistanceMinMeters;
+        destination.playerUseDistanceMaxMeters = source.playerUseDistanceMaxMeters;
+        destination.targetPlayerDistanceMeters = source.targetPlayerDistanceMeters;
+        destination.distanceToleranceMeters = source.distanceToleranceMeters;
+        destination.kinectDownTiltDegrees = source.kinectDownTiltDegrees;
+        destination.autoEstimateDownTilt = source.autoEstimateDownTilt;
+        destination.venueBaseBlend = source.venueBaseBlend;
+        destination.calibrationDuration = source.calibrationDuration;
+        destination.calibrationMinSamples = source.calibrationMinSamples;
+        destination.calibrationHorizontalMargin = source.calibrationHorizontalMargin;
+        destination.calibrationTopMargin = source.calibrationTopMargin;
+        destination.calibrationBottomMargin = source.calibrationBottomMargin;
+        destination.autoApplyCalibratedBounds = source.autoApplyCalibratedBounds;
+        destination.autoTuneStabilizationFromCalibration = source.autoTuneStabilizationFromCalibration;
+        destination.calibrationDeadZoneMultiplier = source.calibrationDeadZoneMultiplier;
+        destination.calibrationMaxStepMultiplier = source.calibrationMaxStepMultiplier;
+        destination.calibrationTeleportMultiplier = source.calibrationTeleportMultiplier;
+
         destination.stabilizeCloseHands = source.stabilizeCloseHands;
         destination.closeHandsDistanceThreshold = source.closeHandsDistanceThreshold;
         destination.closeHandsSwapBias = source.closeHandsSwapBias;

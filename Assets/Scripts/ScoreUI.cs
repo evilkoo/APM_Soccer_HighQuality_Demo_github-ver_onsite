@@ -3,15 +3,15 @@ using UnityEngine;
 /// <summary>
 /// Full HUD overhaul — Kinect Soccer style.
 /// Top bar: Score (left) | Timer progress bar (center) | Saves (right)
-/// Center overlays: Countdown, Get Ready, FRENZY, End card.
+/// Center overlays: Countdown, Get Ready, Calibration, FRENZY, End card.
 /// Bottom: Pose status + Difficulty label.
 /// </summary>
 public class ScoreUI : MonoBehaviour
 {
-    public Color accentGold  = new Color(1f, 0.82f, 0.25f);
+    public Color accentGold = new Color(1f, 0.82f, 0.25f);
     public Color accentGreen = new Color(0.2f, 0.85f, 0.4f);
-    public Color accentRed   = new Color(0.95f, 0.2f, 0.2f);
-    public Color bgDark      = new Color(0f, 0f, 0f, 0.55f);
+    public Color accentRed = new Color(0.95f, 0.2f, 0.2f);
+    public Color bgDark = new Color(0f, 0f, 0f, 0.55f);
     public Color timerNormal = new Color(0.2f, 0.7f, 1f);
     public Color timerUrgent = new Color(1f, 0.3f, 0.2f);
 
@@ -21,12 +21,12 @@ public class ScoreUI : MonoBehaviour
 
     void OnEnable()
     {
-        _bgTex        = MakeTex(bgDark);
-        _whiteTex     = MakeTex(Color.white);
+        _bgTex = MakeTex(bgDark);
+        _whiteTex = MakeTex(Color.white);
         _timerFillTex = MakeTex(timerNormal);
-        _timerBgTex   = MakeTex(new Color(0.15f, 0.15f, 0.15f, 0.7f));
+        _timerBgTex = MakeTex(new Color(0.15f, 0.15f, 0.15f, 0.7f));
         _readyFillTex = MakeTex(accentGreen);
-        _readyBgTex   = MakeTex(new Color(0.15f, 0.15f, 0.15f, 0.8f));
+        _readyBgTex = MakeTex(new Color(0.15f, 0.15f, 0.15f, 0.8f));
     }
 
     void OnDisable()
@@ -39,18 +39,18 @@ public class ScoreUI : MonoBehaviour
         DestroyTex(ref _readyBgTex);
     }
 
-    static Texture2D MakeTex(Color c) { var t = new Texture2D(1,1); t.SetPixel(0,0,c); t.Apply(); return t; }
+    static Texture2D MakeTex(Color c) { var t = new Texture2D(1, 1); t.SetPixel(0, 0, c); t.Apply(); return t; }
     static void DestroyTex(ref Texture2D t) { if (t != null) { Destroy(t); t = null; } }
 
     void EnsureStyles()
     {
         if (_big != null) return;
         _huge = Style(180, FontStyle.Bold, TextAnchor.MiddleCenter, accentGold);
-        _big  = Style(52,  FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
-        _med  = Style(30,  FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
-        _small= Style(18,  FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1,1,1,0.75f));
-        _chipLabel = Style(15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1,1,1,0.6f));
-        _chipValue = Style(42, FontStyle.Bold,   TextAnchor.MiddleCenter, Color.white);
+        _big = Style(52, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+        _med = Style(30, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+        _small = Style(18, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.75f));
+        _chipLabel = Style(15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.6f));
+        _chipValue = Style(42, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
     }
 
     static GUIStyle Style(int size, FontStyle fs, TextAnchor anchor, Color col)
@@ -67,20 +67,16 @@ public class ScoreUI : MonoBehaviour
         var pr = PoseReceiver.Instance;
         float W = Screen.width, H = Screen.height;
 
-        // ── Top bar background ──────────────────────────
         GUI.DrawTexture(new Rect(0, 0, W, 90), _bgTex);
 
         if (gm != null)
         {
-            // Left chip — Score
             DrawChip(new Rect(16, 8, 160, 74), "分數 SCORE", gm.score.ToString());
 
-            // Right chip — Saves / Misses
             DrawChip(new Rect(W - 176, 8, 160, 74),
                 $"擋 {gm.saves}  漏 {gm.misses}", gm.combo > 0 ? $"COMBO ×{gm.combo}" : "");
 
-            // Center — Timer progress bar
-            float pct  = gm.roundDuration > 0f ? gm.timeRemaining / gm.roundDuration : 0f;
+            float pct = gm.roundDuration > 0f ? gm.timeRemaining / gm.roundDuration : 0f;
             pct = Mathf.Clamp01(pct);
             bool urgent = gm.timeRemaining <= 10f;
             Color fillCol = urgent ? timerUrgent : timerNormal;
@@ -90,43 +86,43 @@ public class ScoreUI : MonoBehaviour
             GUI.DrawTexture(new Rect(barX, barY, barW, barH), _timerBgTex);
             GUI.DrawTexture(new Rect(barX, barY, barW * pct, barH), _timerFillTex);
 
-            // Time number under bar
             string timeStr = Mathf.CeilToInt(Mathf.Max(0, gm.timeRemaining)).ToString();
             GUI.Label(new Rect(barX, barY + 22, barW, 28), timeStr, _med);
 
-            // Difficulty label
             if (gm.state == GameManager.State.Playing)
             {
                 string diff = gm.DifficultyLabel();
                 Color dc = diff == "FRENZY!" ? accentRed :
-                           diff == "HARD"    ? accentGold : accentGreen;
+                           diff == "HARD" ? accentGold : accentGreen;
                 var ds = Style(16, FontStyle.Bold, TextAnchor.MiddleCenter, dc);
                 GUI.Label(new Rect(barX, barY - 18, barW, 18), diff, ds);
             }
         }
 
-        // ── Pose status (bottom-right) ──────────────────
         bool visible = pr != null && pr.isVisible;
         string poseStr = visible ? "● Pose Detected" : "○ Waiting for player";
-        Color  posCol  = visible ? new Color(0.15f, 0.9f, 0.6f) : new Color(0.6f, 0.6f, 0.6f);
+        Color posCol = visible ? new Color(0.15f, 0.9f, 0.6f) : new Color(0.6f, 0.6f, 0.6f);
         GUI.DrawTexture(new Rect(W - 250, H - 44, 240, 36), _bgTex);
         var ps = Style(16, FontStyle.Normal, TextAnchor.MiddleCenter, posCol);
         GUI.Label(new Rect(W - 250, H - 44, 240, 36), poseStr, ps);
 
         if (gm == null) return;
 
-        // ── State overlays ──────────────────────────────
         switch (gm.state)
         {
             case GameManager.State.AttractReady:
                 DrawAttractReadyOverlay(gm);
                 break;
 
+            case GameManager.State.Calibrating:
+                DrawCalibrationOverlay(pr);
+                break;
+
             case GameManager.State.Playing:
                 if (gm.timeRemaining <= 10f)
                 {
                     var fs = Style(64, FontStyle.Bold, TextAnchor.MiddleCenter, timerUrgent);
-                    GUI.Label(new Rect(0, H * 0.08f, W, 80), "⚡ FINAL 10 SECONDS! ⚡", fs);
+                    GUI.Label(new Rect(0, H * 0.08f, W, 80), "FINAL 10 SECONDS!", fs);
                 }
                 break;
 
@@ -155,15 +151,8 @@ public class ScoreUI : MonoBehaviour
     void DrawChip(Rect r, string label, string value)
     {
         GUI.DrawTexture(r, _bgTex);
-        GUI.Label(new Rect(r.x, r.y + 4,  r.width, 20), label, _chipLabel);
+        GUI.Label(new Rect(r.x, r.y + 4, r.width, 20), label, _chipLabel);
         GUI.Label(new Rect(r.x, r.y + 20, r.width, 50), value, _chipValue);
-    }
-
-    void DrawCentreOverlay(string title, string sub)
-    {
-        float W = Screen.width, H = Screen.height;
-        GUI.Label(new Rect(0, H * 0.28f, W, 220), title, _big);
-        GUI.Label(new Rect(0, H * 0.52f, W, 60),  sub,   _med);
     }
 
     void DrawAttractReadyOverlay(GameManager gm)
@@ -186,8 +175,7 @@ public class ScoreUI : MonoBehaviour
 
         string progressText = gm.isReadyPoseActive
             ? $"準備中 {gm.readyHoldTime:0.0} / {gm.readyHoldDuration:0.0}s"
-            : "請先把雙手舉高"
-            ;
+            : "請先把雙手舉高";
         GUI.Label(new Rect(barX, barY + 32f, barW, 36f), progressText, _small);
 
         string debugReadyText = gm.isUsingDebugReadySimulation
@@ -195,6 +183,78 @@ public class ScoreUI : MonoBehaviour
             : $"Debug: 按住 {gm.debugReadyKey} 模擬雙手舉起";
         GUI.Label(new Rect(0, barY + 72f, W, 36f), debugReadyText, _small);
         GUI.Label(new Rect(0, barY + 104f, W, 36f), "Debug: 按 SPACE 直接開始", _small);
+    }
+
+    void DrawCalibrationOverlay(PoseReceiver pr)
+    {
+        float W = Screen.width, H = Screen.height;
+        GUI.Label(new Rect(0, H * 0.24f, W, 120), "CALIBRATING PLAYER", _big);
+
+        string headlineZh = "請站在玩家區，雙手保持穩定";
+        string headlineEn = "Stand in the player zone and hold both hands steady";
+        if (pr != null && pr.useLedWallMountCalibrationBase)
+        {
+            headlineZh = $"請站在牆前地面 {pr.playerUseDistanceMinMeters:0.0}m - {pr.playerUseDistanceMaxMeters:0.0}m 玩家區，雙手保持穩定";
+            headlineEn = $"Stand {pr.playerUseDistanceMinMeters:0.0}m - {pr.playerUseDistanceMaxMeters:0.0}m from the wall in the player zone and hold steady";
+        }
+        else if (pr != null)
+        {
+            headlineZh = $"請站在 Kinect 前方約 {pr.targetPlayerDistanceMeters:0.0}m，雙手保持穩定";
+            headlineEn = $"Stand around {pr.targetPlayerDistanceMeters:0.0}m from Kinect and hold both hands steady";
+        }
+
+        GUI.Label(new Rect(0, H * 0.36f, W, 48), headlineZh, _med);
+        GUI.Label(new Rect(0, H * 0.42f, W, 36), headlineEn, _small);
+
+        float pct = pr != null ? Mathf.Clamp01(pr.calibrationProgress01) : 0f;
+        float barW = Mathf.Min(560f, W * 0.56f);
+        float barH = 28f;
+        float barX = (W - barW) * 0.5f;
+        float barY = H * 0.52f;
+        _readyFillTex.SetPixel(0, 0, accentGold); _readyFillTex.Apply();
+        GUI.DrawTexture(new Rect(barX, barY, barW, barH), _readyBgTex);
+        GUI.DrawTexture(new Rect(barX, barY, barW * pct, barH), _readyFillTex);
+
+        string distanceText = "Waiting for Kinect samples...";
+        if (pr != null)
+        {
+            if (pr.useLedWallMountCalibrationBase)
+            {
+                distanceText = $"Ground distance {pr.measuredPlayerGroundDistanceMeters:0.00}m / Zone {pr.playerUseDistanceMinMeters:0.00}-{pr.playerUseDistanceMaxMeters:0.00}m   |   Tilt {pr.estimatedKinectDownTiltDegrees:0.0}°";
+                if (!pr.isPlayerDistanceAcceptable && pr.measuredPlayerGroundDistanceMeters > 0.01f)
+                {
+                    float zoneMid = 0.5f * (pr.playerUseDistanceMinMeters + pr.playerUseDistanceMaxMeters);
+                    distanceText += pr.measuredPlayerGroundDistanceMeters > zoneMid
+                        ? "  |  Step slightly toward the wall"
+                        : "  |  Step slightly away from the wall";
+                }
+                else if (pr.isPlayerDistanceAcceptable)
+                {
+                    distanceText += "  |  OK";
+                }
+            }
+            else
+            {
+                distanceText = $"Distance {pr.measuredPlayerDistanceMeters:0.00}m / Target {pr.targetPlayerDistanceMeters:0.00}m";
+                if (!pr.isPlayerDistanceAcceptable && pr.measuredPlayerDistanceMeters > 0.01f)
+                {
+                    distanceText += pr.measuredPlayerDistanceMeters > pr.targetPlayerDistanceMeters
+                        ? "  |  Move slightly closer"
+                        : "  |  Move slightly back";
+                }
+                else if (pr.isPlayerDistanceAcceptable)
+                {
+                    distanceText += "  |  OK";
+                }
+            }
+        }
+
+        GUI.Label(new Rect(0, barY + 38f, W, 36f), distanceText, _small);
+        if (pr != null)
+        {
+            GUI.Label(new Rect(0, barY + 70f, W, 36f),
+                $"Samples: {pr.calibrationCollectedSamples}   Jitter: {pr.measuredKinectJitter:0.0000}   Direct Z: {pr.measuredPlayerDistanceMeters:0.00}m", _small);
+        }
     }
 
     void DrawEndCard(GameManager gm)

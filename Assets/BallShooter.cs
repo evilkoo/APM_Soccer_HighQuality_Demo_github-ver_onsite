@@ -12,7 +12,7 @@ public class BallShooter : MonoBehaviour
     const float MinGoalHalfWidth = 1.2f;
     const float MaxGoalHalfWidth = 3.2f;
     const float MinGoalHeight = 0.2f;
-    const float MaxGoalHeight = 2.6f;
+    const float MaxGoalHeight = 3.4f;
     const float MinFlightTime = 0.9f;
     const float MaxFlightTime = 2.5f;
     const float MinInterval = 1.2f;
@@ -29,8 +29,8 @@ public class BallShooter : MonoBehaviour
     [Tooltip("Half-width of goal in world units — ball targets within ±this")]
     public float goalHalfW  = 3.0f;
     [Tooltip("Goal height range: min (low ball) to max (top corner)")]
-    public float goalMinH   = 0.3f;
-    public float goalMaxH   = 2.2f;
+    public float goalMinH   = 0.35f;
+    public float goalMaxH   = 3.0f;
 
     [Header("Difficulty — Phase 1 (0–20s)")]
     public float phase1FlightTime = 1.7f;   // was 1.4 — longer air time for easier blocking

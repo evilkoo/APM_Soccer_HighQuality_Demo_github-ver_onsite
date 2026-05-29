@@ -7,6 +7,7 @@ public class GameManager : MonoBehaviour
     public enum State
     {
         AttractReady,
+        Calibrating,
         Playing,
         ScoreCheck,
         NameInput,
@@ -24,14 +25,22 @@ public class GameManager : MonoBehaviour
     [Range(0f, 1f)] public float handsUpScreenThreshold = 0.4f;
     public float wristAboveElbowMargin = 0.03f;
 
+    [Header("Startup calibration")]
+    [Tooltip("Require startup calibration before the round starts when PoseReceiver is using Kinect.")]
+    public bool requireStartupCalibration = true;
+    [Tooltip("How long to wait before failing calibration if no valid Kinect samples are collected.")]
+    public float calibrationTimeout = 5f;
+    [Tooltip("If calibration fails or times out, continue into the round instead of blocking the game.")]
+    public bool allowRoundStartWhenCalibrationFails = true;
+
     [Header("Ready pose debug")]
     public bool enableDebugReadySimulation = true;
     public KeyCode debugReadyKey = KeyCode.R;
 
     [Header("Scoring")]
     public int pointsNormal = 10;
-    public int pointsGold   = 50;
-    public int pointsSpin   = 20;
+    public int pointsGold = 50;
+    public int pointsSpin = 20;
 
     [Header("Name input placeholder")]
     public float nameInputDuration = 10f;
@@ -39,7 +48,6 @@ public class GameManager : MonoBehaviour
 
     [Header("Miss zone")]
     public bool autoCreateMissZone = true;
-    // This trigger must stay behind the goalkeeper so only balls that get past the player count as misses.
     public float missZoneZ = -6f;
     public Vector2 missZoneSize = new Vector2(8f, 5f);
     public float missZoneDepth = 0.3f;
@@ -54,9 +62,11 @@ public class GameManager : MonoBehaviour
     public bool isReadyPoseActive { get; private set; }
     public bool isUsingDebugReadySimulation { get; private set; }
 
-    public UnityEvent onRoundStart = new UnityEvent();
-    public UnityEvent onRoundEnd   = new UnityEvent();
     float _stateTimer;
+    float _calibrationStartedAt;
+
+    public UnityEvent onRoundStart = new UnityEvent();
+    public UnityEvent onRoundEnd = new UnityEvent();
 
     void Awake()
     {
@@ -77,6 +87,9 @@ public class GameManager : MonoBehaviour
         {
             case State.AttractReady:
                 UpdateReadyStart();
+                break;
+            case State.Calibrating:
+                UpdateCalibration();
                 break;
             case State.Playing:
                 timeRemaining -= Time.deltaTime;
@@ -133,6 +146,53 @@ public class GameManager : MonoBehaviour
         currentPlayerName = defaultPlayerName;
         _stateTimer = 0f;
         timeRemaining = roundDuration;
+
+        var pose = PoseReceiver.Instance;
+        bool shouldCalibrate = requireStartupCalibration && pose != null && pose.ShouldRunStartupCalibration();
+        if (shouldCalibrate)
+        {
+            pose.BeginStartupCalibration();
+            _calibrationStartedAt = Time.time;
+            state = State.Calibrating;
+            return;
+        }
+
+        EnterPlayingState();
+    }
+
+    void UpdateCalibration()
+    {
+        var pose = PoseReceiver.Instance;
+        if (pose == null)
+        {
+            if (allowRoundStartWhenCalibrationFails)
+                EnterPlayingState();
+            else
+                ReturnToAttractReady();
+            return;
+        }
+
+        if (pose.IsCalibrationComplete)
+        {
+            EnterPlayingState();
+            return;
+        }
+
+        bool timedOut = Time.time - _calibrationStartedAt >= Mathf.Max(0.5f, calibrationTimeout);
+        if (pose.IsCalibrationFailed || timedOut)
+        {
+            if (timedOut)
+                Debug.LogWarning("[GameManager] Startup calibration timed out.");
+
+            if (allowRoundStartWhenCalibrationFails)
+                EnterPlayingState();
+            else
+                ReturnToAttractReady();
+        }
+    }
+
+    void EnterPlayingState()
+    {
         state = State.Playing;
         onRoundStart.Invoke();
     }
@@ -164,7 +224,7 @@ public class GameManager : MonoBehaviour
         if (score >= 500) return "MVP";
         if (score >= 300) return "GOLD";
         if (score >= 150) return "SILVER";
-        if (score > 0)    return "BRONZE";
+        if (score > 0) return "BRONZE";
         return "-";
     }
 
@@ -237,7 +297,7 @@ public class GameManager : MonoBehaviour
 
         if (pose.hasElbows)
         {
-            leftHighEnough  &= pose.leftWrist01.y  <= pose.leftElbow01.y  - wristAboveElbowMargin;
+            leftHighEnough &= pose.leftWrist01.y <= pose.leftElbow01.y - wristAboveElbowMargin;
             rightHighEnough &= pose.rightWrist01.y <= pose.rightElbow01.y - wristAboveElbowMargin;
         }
 

@@ -29,8 +29,8 @@ public class HandFollow : MonoBehaviour
     [Header("Playing surface")]
     [Tooltip("Distance from camera to hand plane. Only used when useGoalSpace = false.")]
     public float depthZ = 4.5f;
-    [Range(0.5f, 6.0f)] public float horizontalGain = 5.0f;
-    [Range(0.5f, 4.0f)] public float verticalGain   = 1.6f;
+    [Range(0.5f, 6.0f)] public float horizontalGain = 3.2f;
+    [Range(0.5f, 4.0f)] public float verticalGain   = 1.25f;
 
     [Header("Goal-space mapping (recommended)")]
     [Tooltip("If true, position hand in world-space at the goal plane — decouples reach from sensitivity. Leave on.")]
@@ -41,13 +41,13 @@ public class HandFollow : MonoBehaviour
     public float playWidth  = 6.0f;
     [Tooltip("World-space height of play zone — how far hand travels up↔down. Match goal height (~3.5m).")]
     public float playHeight = 3.5f;
-    [Tooltip("Hand plane sits this far IN FRONT of goal (toward camera/keeper). Smaller = closer to goal line.")]
-    public float goalFrontOffset = 0.8f;
+    [Tooltip("Signed offset from the goal plane along the camera-to-goal direction. Use the sign that matches this scene's coordinates; in this project negative values may place the glove in front of the goal line.")]
+    public float goalFrontOffset = 0.55f;
     [Tooltip("Vertical centre offset (0 = pivot is at goal centre). Raise if goal centre is below shoulders.")]
     public float verticalCenter = 0.0f;
 
     [Header("Two-hand separation")]
-    [Range(0f, 0.5f)] public float spreadBoost = 0.12f;
+    [Range(0f, 0.5f)] public float spreadBoost = 0.0f;
 
     [Header("Mirror")]
     [Tooltip("Flip horizontal axis — turn ON for webcam mirror view (move right hand right, on-screen hand moves right).")]
@@ -81,6 +81,7 @@ public class HandFollow : MonoBehaviour
     float      _currentRoll;
     Quaternion _gloveBase = Quaternion.identity;   // child local base
     Quaternion _parentBase = Quaternion.identity;  // parent world base (scene-authored)
+    Vector3    _initialWorldScale = Vector3.one;
     bool       _baseReady;
 
     // PlayerPrefs (shared, both hands use the same rotation + per-hand scale)
@@ -97,8 +98,9 @@ public class HandFollow : MonoBehaviour
         // Wipe any stale cache from previous buggy versions
         PlayerPrefs.DeleteKey("GloveAutoRot");
 
-        // Capture scene-authored rotations so velocity tilt + wrist roll stack on top
+        // Capture scene-authored transform so runtime motion preserves authored glove sizing.
         _parentBase = transform.rotation;
+        _initialWorldScale = transform.lossyScale;
         if (transform.childCount > 0) _gloveBase = transform.GetChild(0).localRotation;
 
         HideParentMesh();
@@ -229,6 +231,31 @@ public class HandFollow : MonoBehaviour
             && float.IsFinite(value.z);
     }
 
+    void MaintainWorldScale()
+    {
+        var parent = transform.parent;
+        if (parent == null)
+        {
+            transform.localScale = _initialWorldScale;
+            return;
+        }
+
+        Vector3 parentScale = parent.lossyScale;
+        transform.localScale = new Vector3(
+            SafeDivide(_initialWorldScale.x, parentScale.x),
+            SafeDivide(_initialWorldScale.y, parentScale.y),
+            SafeDivide(_initialWorldScale.z, parentScale.z));
+    }
+
+    static float SafeDivide(float value, float divisor)
+    {
+        if (!float.IsFinite(value))
+            return 1f;
+        if (!float.IsFinite(divisor) || Mathf.Abs(divisor) < 0.0001f)
+            return 1f;
+        return value / divisor;
+    }
+
     // ── Hide parent cube mesh ────────────────────────────────────────
     void HideParentMesh()
     {
@@ -292,16 +319,20 @@ public class HandFollow : MonoBehaviour
             // Explicit world-space play zone — reach and sensitivity are independent.
             // norm.x 0..1 → goalCenter.x ± playWidth/2
             // norm.y 0..1 (0=top) → goalCenter.y + verticalCenter ± playHeight/2 (inverted)
-            float wx = goalCenter.position.x + (norm.x - 0.5f) * playWidth;
-            float wy = goalCenter.position.y + verticalCenter + (0.5f - norm.y) * playHeight;
-            float wz = goalCenter.position.z;
-            // Move hand plane slightly in front of goal toward camera
+            Vector3 target = new Vector3(
+                goalCenter.position.x + (norm.x - 0.5f) * playWidth,
+                goalCenter.position.y + verticalCenter + (0.5f - norm.y) * playHeight,
+                goalCenter.position.z);
+
+            // Move the whole hand plane along the signed camera-to-goal direction.
             if (_cam != null)
             {
                 Vector3 toCam = (_cam.transform.position - goalCenter.position).normalized;
-                wz += toCam.z * goalFrontOffset;   // shift along camera-to-goal axis (Z only)
+                if (toCam.sqrMagnitude > 0.001f)
+                    target += toCam * goalFrontOffset;
             }
-            transform.position = new Vector3(wx, wy, wz);
+
+            transform.position = target;
         }
         else
         {
@@ -366,6 +397,7 @@ public class HandFollow : MonoBehaviour
         // Compose roll on the LEFT so it acts in world space, preserving scene orientation.
         Vector3 rollAxis = (_cam != null) ? _cam.transform.forward : Vector3.forward;
         transform.rotation = Quaternion.AngleAxis(-_currentRoll, rollAxis) * _parentBase;
+        MaintainWorldScale();
     }
 
     // ── Shift+R: wipe cached rotation ─────────────────────────────────

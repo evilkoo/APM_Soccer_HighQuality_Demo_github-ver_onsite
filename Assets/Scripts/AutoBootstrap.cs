@@ -9,6 +9,18 @@ using UnityEngine;
 /// </summary>
 public static class AutoBootstrap
 {
+    const float LedWallWidthMeters = 6.0f;
+    const float LedWallHeightMeters = 3.5f;
+    const float LedWallAspect = 2307f / 1346f;
+    const float HandHorizontalGain = 3.2f;
+    const float HandVerticalGain = 1.25f;
+    const float HandGoalFrontOffset = -10.26f;
+    const float HandColliderRadius = 0.45f;
+    const float PlayerUseDistanceMinMeters = 1.8f;
+    const float PlayerUseDistanceMaxMeters = 2.0f;
+    const float TargetPlayerDistanceMeters = 1.9f;
+    const float VenueBaseBlend = 0.6f;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
@@ -21,19 +33,47 @@ public static class AutoBootstrap
     static void SetupManagers()
     {
         var gmGo = FindOrCreate("GAME_MANAGER");
-        EnsureComp<GameManager>(gmGo);
+        var gameManager = EnsureComp<GameManager>(gmGo);
         EnsureComp<ScoreUI>(gmGo);
         EnsureComp<SaveFX>(gmGo);
+        SetupGameManager(gameManager);
 
         var prGo = FindOrCreate("_PoseReceiver");
         var poseReceiver = EnsureComp<PoseReceiver>(prGo);
         SetupPoseReceiver(poseReceiver);
+
+        SetupCameraAndGoal();
+    }
+
+    static void SetupGameManager(GameManager gameManager)
+    {
+        if (gameManager == null)
+            return;
+
+        gameManager.requireStartupCalibration = true;
+        gameManager.calibrationTimeout = Mathf.Max(gameManager.calibrationTimeout, 6f);
+        gameManager.allowRoundStartWhenCalibrationFails = true;
+
+        gameManager.autoCreateMissZone = true;
+        gameManager.missZoneSize = new Vector2(LedWallWidthMeters + 0.8f, LedWallHeightMeters + 0.7f);
+        gameManager.missZoneDepth = 0.35f;
     }
 
     static void SetupPoseReceiver(PoseReceiver poseReceiver)
     {
         if (poseReceiver == null)
             return;
+
+        poseReceiver.enableStartupCalibration = true;
+        poseReceiver.useLedWallMountCalibrationBase = true;
+        poseReceiver.ledWallWidthMeters = LedWallWidthMeters;
+        poseReceiver.ledWallHeightMeters = LedWallHeightMeters;
+        poseReceiver.kinectMountHeightMeters = LedWallHeightMeters;
+        poseReceiver.playerUseDistanceMinMeters = PlayerUseDistanceMinMeters;
+        poseReceiver.playerUseDistanceMaxMeters = PlayerUseDistanceMaxMeters;
+        poseReceiver.targetPlayerDistanceMeters = TargetPlayerDistanceMeters;
+        poseReceiver.autoEstimateDownTilt = true;
+        poseReceiver.venueBaseBlend = VenueBaseBlend;
 
         if (poseReceiver.bodySourceManager == null)
             poseReceiver.bodySourceManager = Object.FindObjectOfType<BodySourceManager>();
@@ -72,16 +112,33 @@ public static class AutoBootstrap
     {
         var go = hf.gameObject;
 
+        hf.useGoalSpace = true;
+        hf.playWidth = LedWallWidthMeters;
+        hf.playHeight = LedWallHeightMeters;
+        hf.goalFrontOffset = HandGoalFrontOffset;
+        hf.verticalCenter = 0f;
+        hf.horizontalGain = HandHorizontalGain;
+        hf.verticalGain = HandVerticalGain;
+        hf.spreadBoost = 0f;
+        hf.preserveSceneRotation = true;
+        hf.depthZ = 4.5f;
+        hf.maxTiltDeg = Mathf.Min(hf.maxTiltDeg, 24f);
+        if (hf.goalCenter == null)
+        {
+            var goal = GameObject.Find("GOAL_HERE") ?? GameObject.Find("GOAL_CENTER") ?? GameObject.Find("GoalCenter");
+            if (goal != null)
+                hf.goalCenter = goal.transform;
+        }
+
         // Tag root as Hand so Ball.cs TryHand() passes
         try { go.tag = "Hand"; } catch { }
 
         // Ensure root has a trigger collider for ball detection
-        if (go.GetComponent<Collider>() == null)
-        {
-            var sc = go.AddComponent<SphereCollider>();
-            sc.radius    = 0.8f;       // wider hitbox (was 0.55) for pose jitter
-            sc.isTrigger = true;
-        }
+        var sc = go.GetComponent<SphereCollider>();
+        if (sc == null)
+            sc = go.AddComponent<SphereCollider>();
+        sc.radius = HandColliderRadius;
+        sc.isTrigger = true;
 
         // Also tag every child so colliders on fingers/palm also count as saves
         foreach (var t in go.GetComponentsInChildren<Transform>(true))
@@ -89,7 +146,7 @@ public static class AutoBootstrap
             try { t.gameObject.tag = "Hand"; } catch { }
         }
 
-        Debug.Log($"[AutoBootstrap] Hand wired: {go.name} (side={hf.side})");
+        Debug.Log($"[AutoBootstrap] Hand wired: {go.name} (side={hf.side}, play={hf.playWidth:0.##}x{hf.playHeight:0.##}, offset={hf.goalFrontOffset:0.##})");
     }
 
     // ── 3. NPC footballer ──────────────────────
@@ -112,6 +169,8 @@ public static class AutoBootstrap
         var shooter = Object.FindObjectOfType<BallShooter>();
         if (shooter != null)
         {
+            SetupBallShooter(shooter);
+
             // Foot pivot: placed 0.9 units below NPC root
             var footProxy = new GameObject("NpcFoot_Proxy").transform;
             footProxy.SetParent(npcGo.transform, false);
@@ -126,6 +185,34 @@ public static class AutoBootstrap
         }
 
         Debug.Log("[AutoBootstrap] NPC Footballer created at " + npcPos);
+    }
+
+    static void SetupBallShooter(BallShooter shooter)
+    {
+        if (shooter == null)
+            return;
+
+        shooter.goalHalfW = LedWallWidthMeters * 0.5f;
+        shooter.goalMinH = 0.35f;
+        shooter.goalMaxH = 3.0f;
+        shooter.alignTargetToCamera = true;
+    }
+
+    static void SetupCameraAndGoal()
+    {
+        var cam = Camera.main;
+        var goal = GameObject.Find("GOAL_HERE") ?? GameObject.Find("GOAL_CENTER") ?? GameObject.Find("GoalCenter");
+        if (cam == null)
+            return;
+
+        cam.aspect = LedWallAspect;
+
+        if (goal != null)
+        {
+            var p = cam.transform.position;
+            p.x = goal.transform.position.x;
+            cam.transform.position = p;
+        }
     }
 
     // ── Helpers ────────────────────────────────

@@ -18,6 +18,14 @@ public class PoseReceiver : MonoBehaviour
         KinectV2
     }
 
+    public enum StartupCalibrationState
+    {
+        Idle,
+        Sampling,
+        Complete,
+        Failed
+    }
+
     public static PoseReceiver Instance { get; private set; }
 
     [Header("Input source")]
@@ -42,6 +50,49 @@ public class PoseReceiver : MonoBehaviour
     public bool swapKinectHands = false;
     [Tooltip("Maximum normalized Kinect movement allowed per frame before clamping to reduce sudden jumps.")]
     [Range(0.01f, 0.5f)] public float maxKinectStepPerFrame = 0.07f;
+
+    [Header("Kinect startup calibration")]
+    [Tooltip("When Kinect drives the pose, run a short sample pass before the round starts and auto-fit the player's body to the gameplay area.")]
+    public bool enableStartupCalibration = true;
+    [Tooltip("Use the real venue geometry as the calibration baseline: Kinect mounted above the 6m x 3.5m LED wall, tilted down toward the player zone.")]
+    public bool useLedWallMountCalibrationBase = true;
+    [Tooltip("Physical LED wall width in meters.")]
+    [Range(1f, 20f)] public float ledWallWidthMeters = 6.0f;
+    [Tooltip("Physical LED wall height in meters.")]
+    [Range(1f, 10f)] public float ledWallHeightMeters = 3.5f;
+    [Tooltip("Kinect mounting height above the floor in meters.")]
+    [Range(1f, 6f)] public float kinectMountHeightMeters = 3.5f;
+    [Tooltip("Nearest ground distance from the LED wall/Kinect projection where the player is expected to stand.")]
+    [Range(0.5f, 5f)] public float playerUseDistanceMinMeters = 1.8f;
+    [Tooltip("Farthest ground distance from the LED wall/Kinect projection where the player is expected to stand.")]
+    [Range(0.5f, 5f)] public float playerUseDistanceMaxMeters = 2.0f;
+    [Tooltip("Preferred center distance of the player zone in meters. Used for status feedback and as a fallback when venue mode is off.")]
+    [Range(0.8f, 4f)] public float targetPlayerDistanceMeters = 1.9f;
+    [Tooltip("Allowed distance error before UI warns the player to step forward/back when venue mode is off.")]
+    [Range(0.05f, 1.5f)] public float distanceToleranceMeters = 0.45f;
+    [Tooltip("Camera tilt angle in degrees when not auto-derived from mount height and player zone. Positive values tilt downward.")]
+    [Range(0f, 75f)] public float kinectDownTiltDegrees = 60f;
+    [Tooltip("If enabled, derive the expected downward tilt from mount height and the player zone center distance.")]
+    public bool autoEstimateDownTilt = true;
+    [Tooltip("Blend between pure sampled player bounds and the LED wall venue baseline. Higher values keep more real-world venue geometry.")]
+    [Range(0f, 1f)] public float venueBaseBlend = 0.6f;
+    [Tooltip("How long to sample Kinect body data before locking calibration.")]
+    [Range(0.5f, 4f)] public float calibrationDuration = 1.6f;
+    [Tooltip("Minimum valid Kinect samples required to complete startup calibration.")]
+    [Range(10, 240)] public int calibrationMinSamples = 45;
+    [Tooltip("Extra width added beyond the sampled hand/shoulder span.")]
+    [Range(0f, 0.4f)] public float calibrationHorizontalMargin = 0.12f;
+    [Tooltip("Extra height added above the highest sampled hand/head point.")]
+    [Range(0f, 0.3f)] public float calibrationTopMargin = 0.08f;
+    [Tooltip("Extra height added below the sampled spine base.")]
+    [Range(0f, 0.4f)] public float calibrationBottomMargin = 0.12f;
+    [Tooltip("If enabled, use the sampled body bounds instead of the generic shoulder-width mapping.")]
+    public bool autoApplyCalibratedBounds = true;
+    [Tooltip("If enabled, derive dead zone and step limits from the player's measured jitter.")]
+    public bool autoTuneStabilizationFromCalibration = true;
+    [Range(1f, 4f)] public float calibrationDeadZoneMultiplier = 1.8f;
+    [Range(2f, 10f)] public float calibrationMaxStepMultiplier = 5f;
+    [Range(4f, 20f)] public float calibrationTeleportMultiplier = 10f;
 
     [Header("Kinect live calibration")]
     [Tooltip("Allow runtime hotkeys for quickly calibrating Kinect mirror/swap behaviour in Play Mode.")]
@@ -86,6 +137,20 @@ public class PoseReceiver : MonoBehaviour
     public bool isVisible = false;
     public float lastPacketTime = 0f;
 
+    [Header("Startup calibration status (read-only)")]
+    public StartupCalibrationState calibrationState = StartupCalibrationState.Idle;
+    [Range(0f, 1f)] public float calibrationProgress01 = 0f;
+    public int calibrationCollectedSamples = 0;
+    public float measuredPlayerDistanceMeters = 0f;
+    public float measuredPlayerGroundDistanceMeters = 0f;
+    public bool isPlayerDistanceAcceptable = false;
+    public float estimatedKinectDownTiltDegrees = 0f;
+    public float calibratedBodyCenterX = 0f;
+    public float calibratedHalfWidthMeters = 0.6f;
+    public float calibratedTopY = 1.8f;
+    public float calibratedBottomY = 0.4f;
+    public float measuredKinectJitter = 0.01f;
+
     UdpClient _udp;
     Thread _thread;
     volatile bool _running;
@@ -101,6 +166,22 @@ public class PoseReceiver : MonoBehaviour
     bool _loggedNoTrackedBody;
     bool _loggedFirstKinectPose;
     float _nextKinectDebugLogTime;
+
+    float _calibrationStartedAt;
+    float _sumCalibrationCenterX;
+    float _sumCalibrationHalfWidth;
+    float _sumCalibrationTopY;
+    float _sumCalibrationBottomY;
+    float _sumCalibrationDistance;
+    float _sumCalibrationShoulderY;
+    float _sumCalibrationJitter;
+    Vector2 _prevCalibrationLeftWrist;
+    Vector2 _prevCalibrationRightWrist;
+    bool _hasPrevCalibrationWrists;
+
+    public bool IsCalibrationRunning => calibrationState == StartupCalibrationState.Sampling;
+    public bool IsCalibrationComplete => calibrationState == StartupCalibrationState.Complete;
+    public bool IsCalibrationFailed => calibrationState == StartupCalibrationState.Failed;
 
     void Awake()
     {
@@ -140,6 +221,104 @@ public class PoseReceiver : MonoBehaviour
     bool UsesUdpTransport()
     {
         return inputSource == PoseInputSource.Auto || inputSource == PoseInputSource.Udp;
+    }
+
+    public bool ShouldRunStartupCalibration()
+    {
+#if KINECT_UNITY_PLUGIN
+        if (!enableStartupCalibration)
+            return false;
+
+        if (inputSource == PoseInputSource.Udp)
+            return false;
+
+        if (inputSource == PoseInputSource.Auto && !TryResolveBodySourceManager())
+            return false;
+
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    public void BeginStartupCalibration()
+    {
+        if (!ShouldRunStartupCalibration())
+            return;
+
+        calibrationState = StartupCalibrationState.Sampling;
+        calibrationProgress01 = 0f;
+        calibrationCollectedSamples = 0;
+        measuredPlayerDistanceMeters = 0f;
+        measuredPlayerGroundDistanceMeters = 0f;
+        isPlayerDistanceAcceptable = false;
+        estimatedKinectDownTiltDegrees = GetExpectedDownTiltDegrees();
+        measuredKinectJitter = Mathf.Max(0.001f, measuredKinectJitter);
+
+        _calibrationStartedAt = Time.time;
+        _sumCalibrationCenterX = 0f;
+        _sumCalibrationHalfWidth = 0f;
+        _sumCalibrationTopY = 0f;
+        _sumCalibrationBottomY = 0f;
+        _sumCalibrationDistance = 0f;
+        _sumCalibrationShoulderY = 0f;
+        _sumCalibrationJitter = 0f;
+        _hasPrevCalibrationWrists = false;
+
+        Debug.Log("[PoseReceiver] Startup calibration started.");
+    }
+
+    void FailStartupCalibration(string reason)
+    {
+        calibrationState = StartupCalibrationState.Failed;
+        calibrationProgress01 = 0f;
+        Debug.LogWarning($"[PoseReceiver] Startup calibration failed: {reason}");
+    }
+
+    void CompleteStartupCalibration()
+    {
+        if (calibrationCollectedSamples <= 0)
+        {
+            FailStartupCalibration("No valid samples were captured.");
+            return;
+        }
+
+        float inv = 1f / calibrationCollectedSamples;
+        calibratedBodyCenterX = _sumCalibrationCenterX * inv;
+        calibratedHalfWidthMeters = Mathf.Max(0.35f, _sumCalibrationHalfWidth * inv);
+        calibratedTopY = _sumCalibrationTopY * inv;
+        calibratedBottomY = _sumCalibrationBottomY * inv;
+        measuredPlayerDistanceMeters = _sumCalibrationDistance * inv;
+        float measuredPlayerShoulderY = _sumCalibrationShoulderY * inv;
+        estimatedKinectDownTiltDegrees = GetExpectedDownTiltDegrees();
+        measuredPlayerGroundDistanceMeters = EstimateGroundDistanceMeters(measuredPlayerShoulderY, measuredPlayerDistanceMeters, estimatedKinectDownTiltDegrees);
+        measuredKinectJitter = Mathf.Max(0.001f, _sumCalibrationJitter * inv);
+        isPlayerDistanceAcceptable = IsPlayerDistanceWithinCalibrationZone(measuredPlayerDistanceMeters, measuredPlayerGroundDistanceMeters);
+
+        float blendedVenueHalfWidth = Mathf.Max(0.35f, ledWallWidthMeters * 0.5f * 0.35f);
+        float blendedVenueTopY = Mathf.Lerp(calibratedBottomY + 0.8f, kinectMountHeightMeters - calibrationTopMargin, 0.35f);
+        float blend = useLedWallMountCalibrationBase ? Mathf.Clamp01(venueBaseBlend) : 0f;
+        if (blend > 0f)
+        {
+            calibratedHalfWidthMeters = Mathf.Lerp(calibratedHalfWidthMeters, blendedVenueHalfWidth, blend);
+            calibratedTopY = Mathf.Lerp(calibratedTopY, blendedVenueTopY, blend * 0.5f);
+        }
+
+        if (autoTuneStabilizationFromCalibration)
+        {
+            kinectJitterDeadZone = Mathf.Clamp(measuredKinectJitter * calibrationDeadZoneMultiplier, 0.002f, 0.08f);
+            maxKinectStepPerFrame = Mathf.Clamp(measuredKinectJitter * calibrationMaxStepMultiplier, 0.02f, 0.25f);
+            kinectTeleportDistance = Mathf.Clamp(measuredKinectJitter * calibrationTeleportMultiplier, maxKinectStepPerFrame, 0.45f);
+        }
+
+        calibrationState = StartupCalibrationState.Complete;
+        calibrationProgress01 = 1f;
+
+        Debug.Log(
+            $"[PoseReceiver] Startup calibration complete. samples={calibrationCollectedSamples} " +
+            $"distance={measuredPlayerDistanceMeters:F2}m ground={measuredPlayerGroundDistanceMeters:F2}m acceptable={isPlayerDistanceAcceptable} tilt={estimatedKinectDownTiltDegrees:F1}deg " +
+            $"centerX={calibratedBodyCenterX:F3} halfWidth={calibratedHalfWidthMeters:F3} " +
+            $"topY={calibratedTopY:F3} bottomY={calibratedBottomY:F3} jitter={measuredKinectJitter:F4}");
     }
 
     void ReceiveLoop()
@@ -207,6 +386,13 @@ public class PoseReceiver : MonoBehaviour
             gotPose = TryApplyKinectPose();
             if (!gotPose)
                 gotPose = ApplyUdpPose();
+        }
+
+        if (IsCalibrationRunning)
+        {
+            calibrationProgress01 = calibrationDuration > 0f
+                ? Mathf.Clamp01((Time.time - _calibrationStartedAt) / calibrationDuration)
+                : 0f;
         }
 
         if (!gotPose && UsesUdpTransport() && Time.time - lastPacketTime > 2f)
@@ -340,18 +526,51 @@ public class PoseReceiver : MonoBehaviour
             !TryGetTrackedJoint(joints, Windows.Kinect.JointType.ShoulderLeft, out var shoulderLeft) ||
             !TryGetTrackedJoint(joints, Windows.Kinect.JointType.ShoulderRight, out var shoulderRight) ||
             !TryGetTrackedJoint(joints, Windows.Kinect.JointType.Head, out var head) ||
-            !TryGetTrackedJoint(joints, Windows.Kinect.JointType.SpineBase, out var spineBase))
+            !TryGetTrackedJoint(joints, Windows.Kinect.JointType.SpineBase, out var spineBase) ||
+            !TryGetTrackedJoint(joints, Windows.Kinect.JointType.SpineShoulder, out var spineShoulder))
         {
             return false;
         }
 
-        float centerX = (shoulderLeft.Position.X + shoulderRight.Position.X) * 0.5f;
+        float liveCenterX = (shoulderLeft.Position.X + shoulderRight.Position.X) * 0.5f;
         float shoulderSpan = Mathf.Abs(shoulderRight.Position.X - shoulderLeft.Position.X);
-        float halfWidth = Mathf.Max(0.35f, shoulderSpan * 0.5f + kinectHorizontalPadding);
-        float topY = head.Position.Y + kinectTopPadding;
-        float bottomY = spineBase.Position.Y - kinectBottomPadding;
-        if (topY <= bottomY)
-            topY = bottomY + 0.5f;
+        float liveHalfWidth = Mathf.Max(0.35f, shoulderSpan * 0.5f + kinectHorizontalPadding);
+        float highestTrackedY = Mathf.Max(
+            head.Position.Y,
+            Mathf.Max(wristLeft.Position.Y, wristRight.Position.Y),
+            Mathf.Max(elbowLeft.Position.Y, elbowRight.Position.Y));
+        float liveTopY = highestTrackedY + kinectTopPadding;
+        float liveBottomY = spineBase.Position.Y - kinectBottomPadding;
+        if (liveTopY <= liveBottomY)
+            liveTopY = liveBottomY + 0.5f;
+
+        if (IsCalibrationRunning)
+        {
+            CollectCalibrationSample(
+                liveCenterX,
+                shoulderSpan,
+                highestTrackedY,
+                spineBase.Position.Y,
+                spineShoulder.Position.Y,
+                spineShoulder.Position.Z,
+                wristLeft.Position.X,
+                wristLeft.Position.Y,
+                wristRight.Position.X,
+                wristRight.Position.Y);
+        }
+
+        float centerX = liveCenterX;
+        float halfWidth = liveHalfWidth;
+        float topY = liveTopY;
+        float bottomY = liveBottomY;
+
+        if (autoApplyCalibratedBounds && IsCalibrationComplete)
+        {
+            centerX = calibratedBodyCenterX;
+            halfWidth = Mathf.Max(0.35f, calibratedHalfWidthMeters);
+            topY = calibratedTopY;
+            bottomY = calibratedBottomY;
+        }
 
         Vector2 leftWristNorm = ToNormalizedKinectPoint(wristLeft.Position.X, wristLeft.Position.Y, centerX, halfWidth, topY, bottomY);
         Vector2 rightWristNorm = ToNormalizedKinectPoint(wristRight.Position.X, wristRight.Position.Y, centerX, halfWidth, topY, bottomY);
@@ -405,6 +624,74 @@ public class PoseReceiver : MonoBehaviour
     }
 
 #if KINECT_UNITY_PLUGIN
+    void CollectCalibrationSample(
+        float centerX,
+        float shoulderSpan,
+        float highestTrackedY,
+        float spineBaseY,
+        float spineShoulderY,
+        float playerDistanceMeters,
+        float leftWristX,
+        float leftWristY,
+        float rightWristX,
+        float rightWristY)
+    {
+        if (!IsCalibrationRunning)
+            return;
+
+        calibrationCollectedSamples++;
+        calibrationProgress01 = calibrationDuration > 0f
+            ? Mathf.Clamp01((Time.time - _calibrationStartedAt) / calibrationDuration)
+            : 0f;
+
+        float sampledHalfWidth = Mathf.Max(
+            0.35f,
+            Mathf.Max(
+                shoulderSpan * 0.5f + calibrationHorizontalMargin,
+                Mathf.Max(Mathf.Abs(leftWristX - centerX), Mathf.Abs(rightWristX - centerX)) + calibrationHorizontalMargin));
+        float sampledTopY = highestTrackedY + calibrationTopMargin;
+        float sampledBottomY = spineBaseY - calibrationBottomMargin;
+        if (sampledTopY <= sampledBottomY)
+            sampledTopY = sampledBottomY + 0.5f;
+
+        _sumCalibrationCenterX += centerX;
+        _sumCalibrationHalfWidth += sampledHalfWidth;
+        _sumCalibrationTopY += sampledTopY;
+        _sumCalibrationBottomY += sampledBottomY;
+        _sumCalibrationDistance += playerDistanceMeters;
+        _sumCalibrationShoulderY += spineShoulderY;
+
+        Vector2 leftNorm = ToNormalizedKinectPoint(leftWristX, leftWristY, centerX, sampledHalfWidth, sampledTopY, sampledBottomY);
+        Vector2 rightNorm = ToNormalizedKinectPoint(rightWristX, rightWristY, centerX, sampledHalfWidth, sampledTopY, sampledBottomY);
+
+        if (_hasPrevCalibrationWrists)
+        {
+            float wristJitter = 0.5f * (
+                Vector2.Distance(leftNorm, _prevCalibrationLeftWrist) +
+                Vector2.Distance(rightNorm, _prevCalibrationRightWrist));
+            _sumCalibrationJitter += wristJitter;
+        }
+
+        _prevCalibrationLeftWrist = leftNorm;
+        _prevCalibrationRightWrist = rightNorm;
+        _hasPrevCalibrationWrists = true;
+        measuredPlayerDistanceMeters = playerDistanceMeters;
+        estimatedKinectDownTiltDegrees = GetExpectedDownTiltDegrees();
+        measuredPlayerGroundDistanceMeters = EstimateGroundDistanceMeters(spineShoulderY, playerDistanceMeters, estimatedKinectDownTiltDegrees);
+        isPlayerDistanceAcceptable = IsPlayerDistanceWithinCalibrationZone(playerDistanceMeters, measuredPlayerGroundDistanceMeters);
+
+        if (Time.time - _calibrationStartedAt < calibrationDuration)
+            return;
+
+        if (calibrationCollectedSamples < Mathf.Max(1, calibrationMinSamples))
+        {
+            FailStartupCalibration($"Only {calibrationCollectedSamples} samples collected; need at least {calibrationMinSamples}.");
+            return;
+        }
+
+        CompleteStartupCalibration();
+    }
+
     static bool TryGetTrackedJoint(System.Collections.Generic.IReadOnlyDictionary<Windows.Kinect.JointType, Windows.Kinect.Joint> joints, Windows.Kinect.JointType jointType, out Windows.Kinect.Joint joint)
     {
         if (!joints.TryGetValue(jointType, out joint))
@@ -438,15 +725,17 @@ public class PoseReceiver : MonoBehaviour
 
     void StabilizeCloseHands(ref Vector2 leftWrist, ref Vector2 rightWrist, ref Vector2 leftElbow, ref Vector2 rightElbow)
     {
-        if (!stabilizeCloseHands) return;
+        if (!stabilizeCloseHands)
+            return;
 
-        Vector2 wristMid = (leftWrist + rightWrist) * 0.5f;
-        Vector2 elbowMid = (leftElbow + rightElbow) * 0.5f;
+        float directCost = Vector2.Distance(leftWrist, leftWrist01) + Vector2.Distance(rightWrist, rightWrist01);
+        float swappedCost = Vector2.Distance(leftWrist, rightWrist01) + Vector2.Distance(rightWrist, leftWrist01);
 
-        leftWrist = Vector2.Lerp(leftWrist, wristMid, 0.5f);
-        rightWrist = Vector2.Lerp(rightWrist, wristMid, 0.5f);
-        leftElbow = Vector2.Lerp(leftElbow, elbowMid, 0.5f);
-        rightElbow = Vector2.Lerp(rightElbow, elbowMid, 0.5f);
+        if (swappedCost + Mathf.Max(0f, closeHandsSwapBias) < directCost)
+        {
+            Swap(ref leftWrist, ref rightWrist);
+            Swap(ref leftElbow, ref rightElbow);
+        }
     }
 
     void ClampKinectStep(ref Vector2 current, Vector2 previous, float stepMultiplier = 1f)
@@ -477,8 +766,49 @@ public class PoseReceiver : MonoBehaviour
     {
         Debug.Log(
             $"[PoseReceiver] {reason} | inputSource={inputSource} mirror={mirrorKinectHorizontal} swap={swapKinectHands} " +
+            $"| calibState={calibrationState} distance={measuredPlayerDistanceMeters:F2}m ground={measuredPlayerGroundDistanceMeters:F2}m acceptable={isPlayerDistanceAcceptable} tilt={estimatedKinectDownTiltDegrees:F1}deg " +
             $"| leftWrist01={leftWrist01} rightWrist01={rightWrist01} leftElbow01={leftElbow01} rightElbow01={rightElbow01} " +
             $"| hotkeys(F1/F2/F3)={toggleMirrorHotkey}/{toggleSwapHandsHotkey}/{logCalibrationHotkey}");
+    }
+
+    bool IsPlayerDistanceWithinCalibrationZone(float directDistanceMeters, float groundDistanceMeters)
+    {
+        if (useLedWallMountCalibrationBase)
+        {
+            float minDistance = Mathf.Min(playerUseDistanceMinMeters, playerUseDistanceMaxMeters);
+            float maxDistance = Mathf.Max(playerUseDistanceMinMeters, playerUseDistanceMaxMeters);
+            return groundDistanceMeters >= minDistance && groundDistanceMeters <= maxDistance;
+        }
+
+        return Mathf.Abs(directDistanceMeters - targetPlayerDistanceMeters) <= Mathf.Max(0.01f, distanceToleranceMeters);
+    }
+
+    float EstimateGroundDistanceMeters(float cameraSpaceY, float cameraSpaceZ, float tiltDegrees)
+    {
+        if (cameraSpaceZ <= 0.001f)
+            return 0f;
+
+        float tiltRadians = Mathf.Clamp(tiltDegrees, 0f, 89f) * Mathf.Deg2Rad;
+        float forwardDistance = cameraSpaceZ * Mathf.Cos(tiltRadians) - cameraSpaceY * Mathf.Sin(tiltRadians);
+        return Mathf.Max(0f, forwardDistance);
+    }
+
+    float GetExpectedGroundDistanceMeters()
+    {
+        if (useLedWallMountCalibrationBase)
+            return 0.5f * (playerUseDistanceMinMeters + playerUseDistanceMaxMeters);
+
+        return targetPlayerDistanceMeters;
+    }
+
+    float GetExpectedDownTiltDegrees()
+    {
+        if (!autoEstimateDownTilt)
+            return Mathf.Clamp(kinectDownTiltDegrees, 0f, 89f);
+
+        float height = Mathf.Max(0.01f, kinectMountHeightMeters);
+        float groundDistance = Mathf.Max(0.01f, GetExpectedGroundDistanceMeters());
+        return Mathf.Atan2(height, groundDistance) * Mathf.Rad2Deg;
     }
 
     static void Swap(ref Vector2 a, ref Vector2 b)

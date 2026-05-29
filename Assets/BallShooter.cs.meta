@@ -1,0 +1,12 @@
+fileFormatVersion: 2
+guid: e41cbf598c00c2e4489c3c29520de21c
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - ballPrefab: {fileID: 919132149155446097, guid: 484f069b46b190249a47e81afea9f2dc, type: 3}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

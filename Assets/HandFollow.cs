@@ -1,0 +1,383 @@
+using UnityEngine;
+using System.Collections;
+
+/// <summary>
+/// HandFollow v4 — Mesh-based auto-orientation (guaranteed correct)
+///
+/// How it works:
+///   1. Read the glove's mesh.bounds in local space
+///   2. Longest axis (largest extent)  = fingers direction
+///   3. Shortest axis (smallest extent) = palm normal (palm faces this way)
+///   4. Compute rotation that maps:
+///        fingers → world +Y  (fingers up)
+///        palm    → -camera.forward  (palm toward camera)
+///   5. Apply once, save to PlayerPrefs, done.
+///
+///  • NEVER touches child scale (preserves your 0.2 / -0.2 in scene)
+///  • NEVER touches child position (preserves your offsets)
+///  • ONLY sets child localRotation once, then applies velocity tilt on top.
+///
+/// Shift+R  → wipe saved rotation, re-detect next Play.
+/// </summary>
+public class HandFollow : MonoBehaviour
+{
+    public enum Side { Left, Right }
+
+    [Header("Which hand?")]
+    public Side side = Side.Right;
+
+    [Header("Playing surface")]
+    [Tooltip("Distance from camera to hand plane. Only used when useGoalSpace = false.")]
+    public float depthZ = 4.5f;
+    [Range(0.5f, 6.0f)] public float horizontalGain = 5.0f;
+    [Range(0.5f, 4.0f)] public float verticalGain   = 1.6f;
+
+    [Header("Goal-space mapping (recommended)")]
+    [Tooltip("If true, position hand in world-space at the goal plane — decouples reach from sensitivity. Leave on.")]
+    public bool useGoalSpace = true;
+    [Tooltip("Goal center transform. Auto-finds 'GOAL_HERE' / 'GOAL_CENTER' if empty.")]
+    public Transform goalCenter;
+    [Tooltip("World-space width of play zone — how far hand travels left↔right. Match goal width (~6m for 6x3.5m LED wall).")]
+    public float playWidth  = 6.0f;
+    [Tooltip("World-space height of play zone — how far hand travels up↔down. Match goal height (~3.5m).")]
+    public float playHeight = 3.5f;
+    [Tooltip("Hand plane sits this far IN FRONT of goal (toward camera/keeper). Smaller = closer to goal line.")]
+    public float goalFrontOffset = 0.8f;
+    [Tooltip("Vertical centre offset (0 = pivot is at goal centre). Raise if goal centre is below shoulders.")]
+    public float verticalCenter = 0.0f;
+
+    [Header("Two-hand separation")]
+    [Range(0f, 0.5f)] public float spreadBoost = 0.12f;
+
+    [Header("Mirror")]
+    [Tooltip("Flip horizontal axis — turn ON for webcam mirror view (move right hand right, on-screen hand moves right).")]
+    public bool mirrorX = true;
+
+    [Header("Velocity tilt")]
+    [Range(0f, 45f)] public float maxTiltDeg = 30f;
+    [Range(1f, 20f)] public float tiltSpeed  = 8f;
+
+    [Header("Wrist rotation (from elbow→wrist vector)")]
+    [Tooltip("Enable forearm-based wrist roll. Needs elbow data from pose_server.py v2+.")]
+    public bool useWristRoll = true;
+    [Tooltip("How strongly forearm angle drives wrist roll. Use NEGATIVE to invert direction.")]
+    [Range(-1.5f, 1.5f)] public float wristRollGain = 1.0f;
+    [Tooltip("Clamp max wrist roll in degrees.")]
+    [Range(0f, 180f)] public float wristRollMax = 90f;
+    [Tooltip("Smoothing for wrist roll (higher = faster, laggier).")]
+    [Range(1f, 20f)] public float wristRollSpeed = 10f;
+
+    [Header("Base orientation mode")]
+    [Tooltip("RECOMMENDED for new L/R hand models: keep the rotation you set in the scene. Skips mesh auto-orient entirely. Turn OFF only if using the old single-glove model that needed auto-detection.")]
+    public bool preserveSceneRotation = true;
+
+    [Tooltip("Use mouse as fallback when no pose detected.")]
+    public bool fallbackToMouse = true;
+
+    // ── Runtime ──────────────────────────────────────────────────────
+    Camera     _cam;
+    Vector3    _prevPos;
+    Vector3    _currentTilt;
+    float      _currentRoll;
+    Quaternion _gloveBase = Quaternion.identity;   // child local base
+    Quaternion _parentBase = Quaternion.identity;  // parent world base (scene-authored)
+    bool       _baseReady;
+
+    // PlayerPrefs (shared, both hands use the same rotation + per-hand scale)
+    const string PREF_X = "GloveRot_X";
+    const string PREF_Y = "GloveRot_Y";
+    const string PREF_Z = "GloveRot_Z";
+
+    // ─────────────────────────────────────────────────────────────────
+    void Start()
+    {
+        _cam     = Camera.main;
+        _prevPos = transform.position;
+
+        // Wipe any stale cache from previous buggy versions
+        PlayerPrefs.DeleteKey("GloveAutoRot");
+
+        // Capture scene-authored rotations so velocity tilt + wrist roll stack on top
+        _parentBase = transform.rotation;
+        if (transform.childCount > 0) _gloveBase = transform.GetChild(0).localRotation;
+
+        HideParentMesh();
+
+        if (preserveSceneRotation)
+        {
+            _baseReady = true;   // skip auto-orient entirely
+        }
+        else
+        {
+            StartCoroutine(AutoOrient());
+        }
+    }
+
+    // ── Mesh-based auto-orient ───────────────────────────────────────
+    IEnumerator AutoOrient()
+    {
+        if (transform.childCount == 0) { _baseReady = true; yield break; }
+        var child = transform.GetChild(0);
+
+        // ── Use cached answer if available ──
+        if (PlayerPrefs.HasKey(PREF_X))
+        {
+            _gloveBase = Quaternion.Euler(
+                PlayerPrefs.GetFloat(PREF_X),
+                PlayerPrefs.GetFloat(PREF_Y),
+                PlayerPrefs.GetFloat(PREF_Z));
+            child.localRotation = _gloveBase;
+            _baseReady = true;
+            Debug.Log($"[HandFollow {side}] Loaded cached rot: {_gloveBase.eulerAngles}");
+            yield break;
+        }
+
+        // ── Find the mesh (works with both SkinnedMeshRenderer and MeshFilter) ──
+        Mesh mesh = null;
+        var smr = child.GetComponentInChildren<SkinnedMeshRenderer>();
+        if (smr != null && smr.sharedMesh != null) mesh = smr.sharedMesh;
+        else
+        {
+            var mf = child.GetComponentInChildren<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null) mesh = mf.sharedMesh;
+        }
+
+        if (mesh == null)
+        {
+            Debug.LogWarning($"[HandFollow {side}] No mesh found — keeping scene rotation.");
+            _gloveBase = child.localRotation;
+            _baseReady = true;
+            yield break;
+        }
+
+        // Wait one frame so Camera.main is definitely available
+        yield return null;
+        if (_cam == null) _cam = Camera.main;
+
+        // ── 1. Analyze mesh bounds ──
+        Bounds b      = mesh.bounds;
+        Vector3 size  = b.size;
+        Vector3 ctr   = b.center;
+
+        // Find longest axis (fingers) and shortest axis (palm normal)
+        int longestIdx  = ArgMax(size);
+        int shortestIdx = ArgMin(size);
+
+        // Signed direction: extreme extent is on the side where bounds.center pushes
+        Vector3 fingerLocal = SignedAxis(longestIdx,  ctr[longestIdx]  >= 0);
+        Vector3 palmLocal   = SignedAxis(shortestIdx, ctr[shortestIdx] >= 0);
+
+        // ── 2. Target directions in world space ──
+        Vector3 fingerWorld = Vector3.up;               // fingers point up
+        Vector3 palmWorld   = Vector3.back;             // default -Z (toward default camera)
+
+        if (_cam != null)
+        {
+            // Palm should face the camera (opposite of camera-to-glove direction)
+            Vector3 camToGlove = (transform.position - _cam.transform.position);
+            if (camToGlove.sqrMagnitude > 0.001f)
+            {
+                palmWorld = -camToGlove.normalized;
+                // Flatten onto horizontal plane so fingers stay vertical
+                palmWorld = Vector3.ProjectOnPlane(palmWorld, fingerWorld);
+                if (palmWorld.sqrMagnitude < 0.001f) palmWorld = Vector3.back;
+                palmWorld = palmWorld.normalized;
+            }
+        }
+
+        // ── 3. Build rotation: local frame → world frame ──
+        // qFrom: rotation whose +Z = palmLocal, +Y = fingerLocal
+        // qTo:   rotation whose +Z = palmWorld, +Y = fingerWorld
+        Quaternion qFrom = Quaternion.LookRotation(palmLocal,  fingerLocal);
+        Quaternion qTo   = Quaternion.LookRotation(palmWorld,  fingerWorld);
+
+        _gloveBase = qTo * Quaternion.Inverse(qFrom);
+        child.localRotation = _gloveBase;
+
+        // ── 4. Save to PlayerPrefs ──
+        Vector3 e = _gloveBase.eulerAngles;
+        PlayerPrefs.SetFloat(PREF_X, e.x);
+        PlayerPrefs.SetFloat(PREF_Y, e.y);
+        PlayerPrefs.SetFloat(PREF_Z, e.z);
+        PlayerPrefs.Save();
+
+        Debug.Log($"[HandFollow {side}] AUTO-ORIENT done:");
+        Debug.Log($"  mesh bounds: size={size} center={ctr}");
+        Debug.Log($"  fingerLocal={fingerLocal}  palmLocal={palmLocal}");
+        Debug.Log($"  fingerWorld={fingerWorld}  palmWorld={palmWorld}");
+        Debug.Log($"  rotation euler: {e}");
+
+        _baseReady = true;
+    }
+
+    // ── Bounds helpers ───────────────────────────────────────────────
+    static int ArgMax(Vector3 v) =>
+        v.x >= v.y ? (v.x >= v.z ? 0 : 2) : (v.y >= v.z ? 1 : 2);
+    static int ArgMin(Vector3 v) =>
+        v.x <= v.y ? (v.x <= v.z ? 0 : 2) : (v.y <= v.z ? 1 : 2);
+    static Vector3 SignedAxis(int idx, bool positive)
+    {
+        Vector3 v = Vector3.zero;
+        v[idx] = positive ? 1f : -1f;
+        return v;
+    }
+
+    static bool IsFinite(Vector3 value)
+    {
+        return float.IsFinite(value.x)
+            && float.IsFinite(value.y)
+            && float.IsFinite(value.z);
+    }
+
+    // ── Hide parent cube mesh ────────────────────────────────────────
+    void HideParentMesh()
+    {
+        var mr = GetComponent<MeshRenderer>();
+        if (mr != null) mr.enabled = false;
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    void Update()
+    {
+        if (_cam == null) _cam = Camera.main;
+        if (_cam == null) return;
+
+        // Lazy-resolve goalCenter reference (scene may load after Start)
+        if (useGoalSpace && goalCenter == null)
+        {
+            var g = GameObject.Find("GOAL_HERE") ?? GameObject.Find("GOAL_CENTER")
+                  ?? GameObject.Find("GoalCenter");
+            if (g != null) goalCenter = g.transform;
+        }
+
+        // ── Read normalised pose input (0..1 screen-space) ──
+        Vector2 norm;
+        bool havePose = false;
+        var rx = PoseReceiver.Instance;
+        if (rx != null && rx.isVisible)
+        {
+            // Webcam view is mirrored: player's anatomical LEFT wrist appears on RIGHT of image.
+            // When mirrorX is ON, swap which wrist this hand follows so movement matches the user.
+            bool usePlayerRight = (side == Side.Right) ^ mirrorX;
+            norm = usePlayerRight ? rx.rightWrist01 : rx.leftWrist01;
+
+            // Flip x so moving physically right = on-screen hand moves right
+            if (mirrorX) norm.x = 1f - norm.x;
+
+            norm.x = Mathf.Clamp01(0.5f + (norm.x - 0.5f) * horizontalGain);
+            norm.y = Mathf.Clamp01(0.5f + (norm.y - 0.5f) * verticalGain);
+            if (spreadBoost > 0f)
+                norm.x = (side == Side.Left)
+                    ? Mathf.Clamp01(norm.x - spreadBoost)
+                    : Mathf.Clamp01(norm.x + spreadBoost);
+            havePose = true;
+        }
+        else if (fallbackToMouse)
+        {
+            norm = new Vector2(
+                Mathf.Clamp01(Input.mousePosition.x / Screen.width),
+                Mathf.Clamp01(Input.mousePosition.y / Screen.height));
+            if (mirrorX) norm.x = 1f - norm.x;
+            // mouse y is already bottom-up; flip so top of screen = top of goal
+            norm.y = 1f - norm.y;
+            havePose = true;
+        }
+        else return;
+
+        if (!havePose) return;
+
+        // ── Map to world position ──
+        if (useGoalSpace && goalCenter != null)
+        {
+            // Explicit world-space play zone — reach and sensitivity are independent.
+            // norm.x 0..1 → goalCenter.x ± playWidth/2
+            // norm.y 0..1 (0=top) → goalCenter.y + verticalCenter ± playHeight/2 (inverted)
+            float wx = goalCenter.position.x + (norm.x - 0.5f) * playWidth;
+            float wy = goalCenter.position.y + verticalCenter + (0.5f - norm.y) * playHeight;
+            float wz = goalCenter.position.z;
+            // Move hand plane slightly in front of goal toward camera
+            if (_cam != null)
+            {
+                Vector3 toCam = (_cam.transform.position - goalCenter.position).normalized;
+                wz += toCam.z * goalFrontOffset;   // shift along camera-to-goal axis (Z only)
+            }
+            transform.position = new Vector3(wx, wy, wz);
+        }
+        else
+        {
+            // Legacy screen-space mapping via camera unprojection
+            Vector3 screenPos = new Vector3(norm.x * Screen.width,
+                                            (1f - norm.y) * Screen.height, depthZ);
+            Vector3 world = _cam.ScreenToWorldPoint(screenPos);
+            transform.position = new Vector3(world.x, world.y, transform.position.z);
+        }
+
+        // ── Velocity tilt (only after auto-orient completes) ──
+        if (!_baseReady || transform.childCount == 0) return;
+
+        float dt = Time.deltaTime;
+        if (dt <= Mathf.Epsilon)
+        {
+            _prevPos = transform.position;
+            return;
+        }
+
+        Vector3 vel = (transform.position - _prevPos) / dt;
+        _prevPos = transform.position;
+        if (!IsFinite(vel)) vel = Vector3.zero;
+
+        float tz = Mathf.Clamp(-vel.x * 2.5f, -maxTiltDeg, maxTiltDeg);
+        float tx = Mathf.Clamp( vel.y * 2.0f, -maxTiltDeg * 0.7f, maxTiltDeg * 0.7f);
+        _currentTilt.x = Mathf.Lerp(_currentTilt.x, tx, dt * tiltSpeed);
+        _currentTilt.z = Mathf.Lerp(_currentTilt.z, tz, dt * tiltSpeed);
+
+        // ── Wrist roll from forearm angle (elbow → wrist vector in image plane) ──
+        float targetRoll = 0f;
+        var rxr = PoseReceiver.Instance;
+        if (useWristRoll && rxr != null && rxr.isVisible && rxr.hasElbows)
+        {
+            bool usePlayerRight = (side == Side.Right) ^ mirrorX;
+            Vector2 wrist = usePlayerRight ? rxr.rightWrist01 : rxr.leftWrist01;
+            Vector2 elbow = usePlayerRight ? rxr.rightElbow01 : rxr.leftElbow01;
+
+            // Image-space forearm vector. MediaPipe Y axis is top→down; flip for screen-up.
+            Vector2 dir = new Vector2(wrist.x - elbow.x, -(wrist.y - elbow.y));
+            if (mirrorX) dir.x = -dir.x;
+
+            if (dir.sqrMagnitude > 0.0005f)
+            {
+                // 0° = forearm points straight up (wrist above elbow, neutral pose).
+                float angle = Mathf.Atan2(dir.x, dir.y) * Mathf.Rad2Deg;
+                targetRoll = Mathf.Clamp(angle * wristRollGain, -wristRollMax, wristRollMax);
+            }
+        }
+        _currentRoll = Mathf.Lerp(_currentRoll, targetRoll, dt * wristRollSpeed);
+
+        if (!float.IsFinite(_currentTilt.x)) _currentTilt.x = 0f;
+        if (!float.IsFinite(_currentTilt.z)) _currentTilt.z = 0f;
+        if (!float.IsFinite(_currentRoll)) _currentRoll = 0f;
+
+        // Child: scene-authored base + velocity tilt. Tilt is small, applied in local frame.
+        transform.GetChild(0).localRotation =
+            _gloveBase * Quaternion.Euler(_currentTilt.x, 0f, _currentTilt.z);
+
+        // Parent: scene-authored base, then roll AROUND camera-forward so it reads as
+        // clockwise/anti-clockwise turn on screen regardless of model internal axes.
+        // Compose roll on the LEFT so it acts in world space, preserving scene orientation.
+        Vector3 rollAxis = (_cam != null) ? _cam.transform.forward : Vector3.forward;
+        transform.rotation = Quaternion.AngleAxis(-_currentRoll, rollAxis) * _parentBase;
+    }
+
+    // ── Shift+R: wipe cached rotation ─────────────────────────────────
+    void LateUpdate()
+    {
+        if (Input.GetKey(KeyCode.LeftShift) && Input.GetKeyDown(KeyCode.R))
+        {
+            PlayerPrefs.DeleteKey(PREF_X);
+            PlayerPrefs.DeleteKey(PREF_Y);
+            PlayerPrefs.DeleteKey(PREF_Z);
+            PlayerPrefs.Save();
+            Debug.Log("[HandFollow] Cache cleared — press Stop then Play to re-detect.");
+        }
+    }
+}

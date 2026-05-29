@@ -1,0 +1,11 @@
+{
+  "env": {
+    "ANTHROPIC_AUTH_TOKEN": "sk-ant-oat01--YyDWl3NUbRJp7DssQY1HmpLwIQhv8OJnYN9dyBjHE_ERsDhoARiEDSETevagJaEwqmze6mWZAm_TuqLRo_fHpEhGH3I-AA",
+    "ANTHROPIC_BASE_URL": "https://code.newcli.com/claude",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": 1
+  },
+  "permissions": {
+    "allow": [],
+    "deny": []
+  }
+}

@@ -1,0 +1,111 @@
+using System;
+using UnityEngine;
+using UnityEngine.Events;
+
+/// <summary>
+/// Tracks score, timer, state for a single 60-second round of APM Goalkeeper.
+/// Singleton — other scripts (BallSave, ScoreUI, BallShooter) read / notify this.
+/// </summary>
+public class GameManager : MonoBehaviour
+{
+    public static GameManager Instance { get; private set; }
+
+    public enum State { Idle, Countdown, Playing, Ended }
+
+    [Header("Round")]
+    public float roundDuration = 60f;
+    public float countdownDuration = 3f;
+
+    [Header("Scoring")]
+    public int pointsNormalBall = 10;
+    public int pointsGoldBall   = 50;
+    public int pointsSpinBall   = 20;
+
+    [Header("State (read-only)")]
+    public State state = State.Idle;
+    public int score = 0;
+    public int saves = 0;
+    public int misses = 0;
+    public float timeRemaining = 60f;
+
+    public UnityEvent onRoundStart = new UnityEvent();
+    public UnityEvent onRoundEnd   = new UnityEvent();
+
+    float _countdownLeft;
+
+    void Awake()
+    {
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+        Instance = this;
+    }
+
+    void Update()
+    {
+        switch (state)
+        {
+            case State.Countdown:
+                _countdownLeft -= Time.deltaTime;
+                if (_countdownLeft <= 0f)
+                {
+                    state = State.Playing;
+                    timeRemaining = roundDuration;
+                    onRoundStart.Invoke();
+                }
+                break;
+
+            case State.Playing:
+                timeRemaining -= Time.deltaTime;
+                if (timeRemaining <= 0f)
+                {
+                    timeRemaining = 0f;
+                    state = State.Ended;
+                    onRoundEnd.Invoke();
+                }
+                break;
+        }
+
+        // Space bar to start / restart in Editor
+        if (Input.GetKeyDown(KeyCode.Space))
+        {
+            if (state == State.Idle || state == State.Ended) StartRound();
+        }
+    }
+
+    public void StartRound()
+    {
+        score = 0; saves = 0; misses = 0;
+        _countdownLeft = countdownDuration;
+        timeRemaining = roundDuration;
+        state = State.Countdown;
+    }
+
+    public void RegisterSave(BallKind kind)
+    {
+        if (state != State.Playing) return;
+        int pts = kind switch
+        {
+            BallKind.Gold => pointsGoldBall,
+            BallKind.Spin => pointsSpinBall,
+            _             => pointsNormalBall,
+        };
+        score += pts;
+        saves++;
+    }
+
+    public void RegisterMiss()
+    {
+        if (state != State.Playing) return;
+        misses++;
+    }
+
+    public string Grade()
+    {
+        if (score >= 400) return "MVP";
+        if (score >= 250) return "GOLD";
+        if (score >= 120) return "SILVER";
+        if (score > 0)    return "BRONZE";
+        return "-";
+    }
+}
+
+public enum BallKind { Normal, Spin, Gold }

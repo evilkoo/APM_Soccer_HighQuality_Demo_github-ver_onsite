@@ -1,0 +1,218 @@
+using UnityEngine;
+
+/// <summary>
+/// Full HUD overhaul — Kinect Soccer style.
+/// Top bar: Score (left) | Timer progress bar (center) | Saves (right)
+/// Center overlays: Countdown, Get Ready, FRENZY, End card.
+/// Bottom: Pose status + Difficulty label.
+/// </summary>
+public class ScoreUI : MonoBehaviour
+{
+    public Color accentGold  = new Color(1f, 0.82f, 0.25f);
+    public Color accentGreen = new Color(0.2f, 0.85f, 0.4f);
+    public Color accentRed   = new Color(0.95f, 0.2f, 0.2f);
+    public Color bgDark      = new Color(0f, 0f, 0f, 0.55f);
+    public Color timerNormal = new Color(0.2f, 0.7f, 1f);
+    public Color timerUrgent = new Color(1f, 0.3f, 0.2f);
+
+    GUIStyle _huge, _big, _med, _small, _chipLabel, _chipValue;
+    Texture2D _bgTex, _whiteTex, _timerFillTex, _timerBgTex;
+    Texture2D _readyFillTex, _readyBgTex;
+
+    void OnEnable()
+    {
+        _bgTex        = MakeTex(bgDark);
+        _whiteTex     = MakeTex(Color.white);
+        _timerFillTex = MakeTex(timerNormal);
+        _timerBgTex   = MakeTex(new Color(0.15f, 0.15f, 0.15f, 0.7f));
+        _readyFillTex = MakeTex(accentGreen);
+        _readyBgTex   = MakeTex(new Color(0.15f, 0.15f, 0.15f, 0.8f));
+    }
+
+    void OnDisable()
+    {
+        DestroyTex(ref _bgTex);
+        DestroyTex(ref _whiteTex);
+        DestroyTex(ref _timerFillTex);
+        DestroyTex(ref _timerBgTex);
+        DestroyTex(ref _readyFillTex);
+        DestroyTex(ref _readyBgTex);
+    }
+
+    static Texture2D MakeTex(Color c) { var t = new Texture2D(1,1); t.SetPixel(0,0,c); t.Apply(); return t; }
+    static void DestroyTex(ref Texture2D t) { if (t != null) { Destroy(t); t = null; } }
+
+    void EnsureStyles()
+    {
+        if (_big != null) return;
+        _huge = Style(180, FontStyle.Bold, TextAnchor.MiddleCenter, accentGold);
+        _big  = Style(52,  FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+        _med  = Style(30,  FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+        _small= Style(18,  FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1,1,1,0.75f));
+        _chipLabel = Style(15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1,1,1,0.6f));
+        _chipValue = Style(42, FontStyle.Bold,   TextAnchor.MiddleCenter, Color.white);
+    }
+
+    static GUIStyle Style(int size, FontStyle fs, TextAnchor anchor, Color col)
+    {
+        var s = new GUIStyle(GUI.skin.label) { fontSize = size, fontStyle = fs, alignment = anchor };
+        s.normal.textColor = col;
+        return s;
+    }
+
+    void OnGUI()
+    {
+        EnsureStyles();
+        var gm = GameManager.Instance;
+        var pr = PoseReceiver.Instance;
+        float W = Screen.width, H = Screen.height;
+
+        // ── Top bar background ──────────────────────────
+        GUI.DrawTexture(new Rect(0, 0, W, 90), _bgTex);
+
+        if (gm != null)
+        {
+            // Left chip — Score
+            DrawChip(new Rect(16, 8, 160, 74), "分數 SCORE", gm.score.ToString());
+
+            // Right chip — Saves / Misses
+            DrawChip(new Rect(W - 176, 8, 160, 74),
+                $"擋 {gm.saves}  漏 {gm.misses}", gm.combo > 0 ? $"COMBO ×{gm.combo}" : "");
+
+            // Center — Timer progress bar
+            float pct  = gm.roundDuration > 0f ? gm.timeRemaining / gm.roundDuration : 0f;
+            pct = Mathf.Clamp01(pct);
+            bool urgent = gm.timeRemaining <= 10f;
+            Color fillCol = urgent ? timerUrgent : timerNormal;
+            _timerFillTex.SetPixel(0, 0, fillCol); _timerFillTex.Apply();
+
+            float barX = W * 0.28f, barW = W * 0.44f, barY = 28f, barH = 22f;
+            GUI.DrawTexture(new Rect(barX, barY, barW, barH), _timerBgTex);
+            GUI.DrawTexture(new Rect(barX, barY, barW * pct, barH), _timerFillTex);
+
+            // Time number under bar
+            string timeStr = Mathf.CeilToInt(Mathf.Max(0, gm.timeRemaining)).ToString();
+            GUI.Label(new Rect(barX, barY + 22, barW, 28), timeStr, _med);
+
+            // Difficulty label
+            if (gm.state == GameManager.State.Playing)
+            {
+                string diff = gm.DifficultyLabel();
+                Color dc = diff == "FRENZY!" ? accentRed :
+                           diff == "HARD"    ? accentGold : accentGreen;
+                var ds = Style(16, FontStyle.Bold, TextAnchor.MiddleCenter, dc);
+                GUI.Label(new Rect(barX, barY - 18, barW, 18), diff, ds);
+            }
+        }
+
+        // ── Pose status (bottom-right) ──────────────────
+        bool visible = pr != null && pr.isVisible;
+        string poseStr = visible ? "● Pose Detected" : "○ Waiting for player";
+        Color  posCol  = visible ? new Color(0.15f, 0.9f, 0.6f) : new Color(0.6f, 0.6f, 0.6f);
+        GUI.DrawTexture(new Rect(W - 250, H - 44, 240, 36), _bgTex);
+        var ps = Style(16, FontStyle.Normal, TextAnchor.MiddleCenter, posCol);
+        GUI.Label(new Rect(W - 250, H - 44, 240, 36), poseStr, ps);
+
+        if (gm == null) return;
+
+        // ── State overlays ──────────────────────────────
+        switch (gm.state)
+        {
+            case GameManager.State.AttractReady:
+                DrawAttractReadyOverlay(gm);
+                break;
+
+            case GameManager.State.Playing:
+                if (gm.timeRemaining <= 10f)
+                {
+                    var fs = Style(64, FontStyle.Bold, TextAnchor.MiddleCenter, timerUrgent);
+                    GUI.Label(new Rect(0, H * 0.08f, W, 80), "⚡ FINAL 10 SECONDS! ⚡", fs);
+                }
+                break;
+
+            case GameManager.State.ScoreCheck:
+                GUI.Label(new Rect(0, H * 0.32f, W, 120), "SCORE CHECK", _big);
+                GUI.Label(new Rect(0, H * 0.46f, W, 80),
+                    "正在確認是否進入排行榜...", _med);
+                break;
+
+            case GameManager.State.NameInput:
+                GUI.Label(new Rect(0, H * 0.28f, W, 120), "NEW HIGH SCORE", _big);
+                GUI.Label(new Rect(0, H * 0.42f, W, 80),
+                    "Name Input Placeholder", _med);
+                GUI.Label(new Rect(0, H * 0.50f, W, 60),
+                    $"PLAYER: {gm.currentPlayerName}", _med);
+                GUI.Label(new Rect(0, H * 0.58f, W, 60),
+                    "按 SPACE 確認預設名字  /  Press SPACE to confirm", _small);
+                break;
+
+            case GameManager.State.ResultShow:
+                DrawEndCard(gm);
+                break;
+        }
+    }
+
+    void DrawChip(Rect r, string label, string value)
+    {
+        GUI.DrawTexture(r, _bgTex);
+        GUI.Label(new Rect(r.x, r.y + 4,  r.width, 20), label, _chipLabel);
+        GUI.Label(new Rect(r.x, r.y + 20, r.width, 50), value, _chipValue);
+    }
+
+    void DrawCentreOverlay(string title, string sub)
+    {
+        float W = Screen.width, H = Screen.height;
+        GUI.Label(new Rect(0, H * 0.28f, W, 220), title, _big);
+        GUI.Label(new Rect(0, H * 0.52f, W, 60),  sub,   _med);
+    }
+
+    void DrawAttractReadyOverlay(GameManager gm)
+    {
+        float W = Screen.width, H = Screen.height;
+        GUI.Label(new Rect(0, H * 0.24f, W, 220), "APM 守龍門\nAPM GOAL KEEPER", _big);
+        GUI.Label(new Rect(0, H * 0.46f, W, 60), "雙手舉起並維持 1.5 秒開始", _med);
+        GUI.Label(new Rect(0, H * 0.52f, W, 40), "Raise both hands and hold to start", _small);
+
+        float pct = Mathf.Clamp01(gm.readyHoldProgress01);
+        float barW = Mathf.Min(520f, W * 0.5f);
+        float barH = 26f;
+        float barX = (W - barW) * 0.5f;
+        float barY = H * 0.60f;
+        Color readyCol = gm.isReadyPoseActive ? accentGreen : new Color(0.55f, 0.55f, 0.55f);
+        _readyFillTex.SetPixel(0, 0, readyCol); _readyFillTex.Apply();
+
+        GUI.DrawTexture(new Rect(barX, barY, barW, barH), _readyBgTex);
+        GUI.DrawTexture(new Rect(barX, barY, barW * pct, barH), _readyFillTex);
+
+        string progressText = gm.isReadyPoseActive
+            ? $"準備中 {gm.readyHoldTime:0.0} / {gm.readyHoldDuration:0.0}s"
+            : "請先把雙手舉高"
+            ;
+        GUI.Label(new Rect(barX, barY + 32f, barW, 36f), progressText, _small);
+
+        string debugReadyText = gm.isUsingDebugReadySimulation
+            ? $"Debug Ready Sim: ON ({gm.debugReadyKey})"
+            : $"Debug: 按住 {gm.debugReadyKey} 模擬雙手舉起";
+        GUI.Label(new Rect(0, barY + 72f, W, 36f), debugReadyText, _small);
+        GUI.Label(new Rect(0, barY + 104f, W, 36f), "Debug: 按 SPACE 直接開始", _small);
+    }
+
+    void DrawEndCard(GameManager gm)
+    {
+        float W = Screen.width, H = Screen.height;
+        float cW = W * 0.62f, cH = H * 0.68f;
+        float cX = (W - cW) * 0.5f, cY = (H - cH) * 0.5f;
+        GUI.DrawTexture(new Rect(cX, cY, cW, cH), _bgTex);
+
+        float y = cY + 20;
+        GUI.Label(new Rect(cX, y, cW, 50), "FULL TIME", _med); y += 50;
+        GUI.Label(new Rect(cX, y, cW, 200), gm.Grade(), _huge); y += 180;
+        GUI.Label(new Rect(cX, y, cW, 50), $"總分 Score: {gm.score}", _big); y += 50;
+        GUI.Label(new Rect(cX, y, cW, 40),
+            $"擋到 {gm.saves}  |  漏波 {gm.misses}  |  最長 Combo ×{gm.maxCombo}", _med); y += 50;
+        GUI.Label(new Rect(cX, y, cW, 34),
+            $"玩家 Player: {gm.currentPlayerName}", _small); y += 34;
+        GUI.Label(new Rect(cX, y, cW, 34),
+            "按 SPACE 再玩  /  Press SPACE to play again", _small);
+    }
+}

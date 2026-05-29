@@ -431,6 +431,24 @@ public class PoseReceiver : MonoBehaviour
         }
     }
 
+    bool AreHandsClose(Vector2 leftWrist, Vector2 rightWrist)
+    {
+        return Vector2.Distance(leftWrist, rightWrist) < Mathf.Max(0f, closeHandsDistanceThreshold);
+    }
+
+    void StabilizeCloseHands(ref Vector2 leftWrist, ref Vector2 rightWrist, ref Vector2 leftElbow, ref Vector2 rightElbow)
+    {
+        if (!stabilizeCloseHands) return;
+
+        Vector2 wristMid = (leftWrist + rightWrist) * 0.5f;
+        Vector2 elbowMid = (leftElbow + rightElbow) * 0.5f;
+
+        leftWrist = Vector2.Lerp(leftWrist, wristMid, 0.5f);
+        rightWrist = Vector2.Lerp(rightWrist, wristMid, 0.5f);
+        leftElbow = Vector2.Lerp(leftElbow, elbowMid, 0.5f);
+        rightElbow = Vector2.Lerp(rightElbow, elbowMid, 0.5f);
+    }
+
     void ClampKinectStep(ref Vector2 current, Vector2 previous, float stepMultiplier = 1f)
     {
         float effectiveMultiplier = Mathf.Clamp(stepMultiplier, 0.1f, 1f);
@@ -453,11 +471,6 @@ public class PoseReceiver : MonoBehaviour
 
         if (deltaMagnitude > maxStep)
             current = previous + delta.normalized * maxStep;
-    }
-        {
-            Swap(ref leftWrist, ref rightWrist);
-            Swap(ref leftElbow, ref rightElbow);
-        }
     }
 
     void LogCalibrationState(string reason)

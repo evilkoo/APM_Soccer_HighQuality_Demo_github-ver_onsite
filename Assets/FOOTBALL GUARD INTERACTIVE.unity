@@ -157,7 +157,7 @@ MonoBehaviour:
   kinectHorizontalPadding: 0.22
   kinectTopPadding: 0.153
   kinectBottomPadding: 0.2
-  mirrorKinectHorizontal: 0
+  mirrorKinectHorizontal: 1
   swapKinectHands: 0
   maxKinectStepPerFrame: 0.07
   enableStartupCalibration: 1
@@ -182,6 +182,14 @@ MonoBehaviour:
   calibrationDeadZoneMultiplier: 1.8
   calibrationMaxStepMultiplier: 5
   calibrationTeleportMultiplier: 10
+  enableAdaptiveReachCalibration: 1
+  adaptiveReachLiveExpansion: 1
+  adaptiveReachHorizontalMargin: 0.05
+  adaptiveReachTopMargin: 0.04
+  adaptiveReachBottomMargin: 0.06
+  adaptiveReachMinWidth: 0.45
+  adaptiveReachMinHeight: 0.55
+  adaptiveReachExpansionLerp: 0.35
   enableCalibrationHotkeys: 1
   toggleMirrorHotkey: 282
   toggleSwapHandsHotkey: 283
@@ -192,19 +200,19 @@ MonoBehaviour:
   kinectJitterDeadZone: 0.015
   kinectTeleportDistance: 0.25
   stabilizeCloseHands: 1
-  closeHandsDistanceThreshold: 0.14
+  closeHandsDistanceThreshold: 0.27
   closeHandsSwapBias: 0.02
   closeHandsExtraSmoothing: 0.95
   closeHandsStepMultiplier: 0.5
-  leftWrist01: {x: 0.3, y: 0.5}
-  rightWrist01: {x: 0.7, y: 0.5}
-  leftElbow01: {x: 0.3, y: 0.7}
-  rightElbow01: {x: 0.7, y: 0.7}
-  hasElbows: 0
-  isVisible: 0
-  lastPacketTime: 0
+  leftWrist01: {x: 0.7322793, y: 0.7176447}
+  rightWrist01: {x: 0.00000026572823, y: 0.3693143}
+  leftElbow01: {x: 0.7788187, y: 0.5147195}
+  rightElbow01: {x: 0.07469362, y: 0.4297748}
+  hasElbows: 1
+  isVisible: 1
+  lastPacketTime: 73.58737
   calibrationState: 0
-  calibrationProgress01: 0
+  calibrationProgress01: 0.768
   calibrationCollectedSamples: 0
   measuredPlayerDistanceMeters: 0
   measuredPlayerGroundDistanceMeters: 0
@@ -215,6 +223,10 @@ MonoBehaviour:
   calibratedTopY: 1.8
   calibratedBottomY: 0.4
   measuredKinectJitter: 0.01
+  calibratedReachMinX: 0
+  calibratedReachMaxX: 1
+  calibratedReachMinY: 0
+  calibratedReachMaxY: 1
 --- !u!4 &179260536
 Transform:
   m_ObjectHideFlags: 0
@@ -249,7 +261,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   side: 1
   depthZ: 2
-  horizontalGain: 1.9
+  horizontalGain: 3.18
   verticalGain: 1.36
   useGoalSpace: 1
   goalCenter: {fileID: 952930355}
@@ -257,6 +269,10 @@ MonoBehaviour:
   playHeight: 5
   goalFrontOffset: -7
   verticalCenter: 0
+  horizontalReachScale: 2
+  verticalReachScale: 1.3
+  clampToPlayZone: 1
+  useCameraViewportGoalMapping: 1
   spreadBoost: 0.101
   mirrorX: 1
   maxTiltDeg: 23.5
@@ -686,13 +702,17 @@ MonoBehaviour:
   goalHalfW: 3
   goalMinH: 0.3
   goalMaxH: 2.2
-  phase1FlightTime: 1.4
-  phase1Interval: 3
-  phase2FlightTime: 1.1
-  phase2Interval: 2.2
-  phase3FlightTime: 0.9
-  phase3Interval: 1.5
-  phase3DoubleFire: 1
+  tutorialFlightTime: 2
+  tutorialInterval: 3.5
+  basicFlightTime: 1.7
+  basicInterval: 3
+  advancedFlightTime: 1.3
+  advancedInterval: 2.2
+  specialFlightTime: 1.15
+  specialInterval: 2
+  finalFlightTime: 1
+  finalInterval: 1.5
+  finalDoubleFire: 1
   originSpreadX: 1.8
   originSpreadZ: 0.8
   cornerShotChance: 0.45
@@ -780,13 +800,17 @@ MonoBehaviour:
   goalHalfW: 2.57
   goalMinH: 0.2
   goalMaxH: 1.29
-  phase1FlightTime: 2
-  phase1Interval: 4
-  phase2FlightTime: 1.1
-  phase2Interval: 2
-  phase3FlightTime: 0.9
-  phase3Interval: 2
-  phase3DoubleFire: 1
+  tutorialFlightTime: 2
+  tutorialInterval: 3.5
+  basicFlightTime: 1.7
+  basicInterval: 3
+  advancedFlightTime: 1.3
+  advancedInterval: 2.2
+  specialFlightTime: 1.15
+  specialInterval: 2
+  finalFlightTime: 1
+  finalInterval: 1.5
+  finalDoubleFire: 1
   originSpreadX: 1.8
   originSpreadZ: 1
   cornerShotChance: 0.45
@@ -1179,7 +1203,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   side: 0
   depthZ: 2
-  horizontalGain: 1.85
+  horizontalGain: 3.04
   verticalGain: 1.41
   useGoalSpace: 1
   goalCenter: {fileID: 952930355}
@@ -1187,6 +1211,10 @@ MonoBehaviour:
   playHeight: 5
   goalFrontOffset: -7
   verticalCenter: 0
+  horizontalReachScale: 2
+  verticalReachScale: 1.3
+  clampToPlayZone: 1
+  useCameraViewportGoalMapping: 1
   spreadBoost: 0.042
   mirrorX: 1
   maxTiltDeg: 21.3

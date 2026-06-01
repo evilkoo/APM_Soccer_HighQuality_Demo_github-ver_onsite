@@ -1,136 +1,360 @@
+using System;
+using System.Text;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 
+/// <summary>
+/// Custom Inspector for PoseReceiver.
+///   1. Draws the default PoseReceiver inspector.
+///   2. "Apply PoseReceiver Play Mode Values" — captures runtime values and writes
+///      them back to the scene object the moment Play Mode ends.
+///   3. "HandFollow Live Tuning" foldout — shows all HandFollow components found
+///      in the scene so you can tune glove movement without switching selections.
+///   4. "Apply HandFollow Play Mode Values" — same capture/restore flow for
+///      every HandFollow in the scene.
+/// </summary>
 [CustomEditor(typeof(PoseReceiver))]
 public class PoseReceiverEditor : Editor
 {
+    // ── SessionState keys — PoseReceiver ────────────────────────────────
+    const string PR_FLAG = "PoseReceiverEditor.HasPendingValues";
+    const string PR_PATH = "PoseReceiverEditor.PendingHierarchyPath";
+    const string PR_JSON = "PoseReceiverEditor.PendingJson";
+
+    // ── SessionState keys — HandFollow ──────────────────────────────────
+    const string HF_FLAG  = "HandFollowEditor.HasPendingValues";
+    const string HF_COUNT = "HandFollowEditor.PendingCount";
+    const string HF_PATH  = "HandFollowEditor.PendingPath.";   // + index
+    const string HF_JSON  = "HandFollowEditor.PendingJson.";   // + index
+
+    // ── Foldout persistence ─────────────────────────────────────────────
+    static bool _hfFoldout = true;
+
+    // ── Colour helpers ──────────────────────────────────────────────────
+    static GUIStyle _warnStyle;
+    static GUIStyle _headerStyle;
+
+    // ── Lifecycle ───────────────────────────────────────────────────────
+    [InitializeOnLoadMethod]
+    static void Init()
+    {
+        EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+        EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+    }
+
+    // ── Inspector GUI ───────────────────────────────────────────────────
     public override void OnInspectorGUI()
     {
+        EnsureStyles();
+
+        // ── 1. Default PoseReceiver inspector ──
         DrawDefaultInspector();
 
-        var poseReceiver = (PoseReceiver)target;
+        var pr = (PoseReceiver)target;
 
-        EditorGUILayout.Space();
+        // ── 2. PoseReceiver Apply section ──
+        EditorGUILayout.Space(8);
         EditorGUILayout.HelpBox(
             Application.isPlaying
-                ? "You are editing runtime values. Click the button below to copy the current Play Mode values into the scene object so they remain after Play Mode stops."
-                : "Edit Mode changes are already persistent. Save the scene after adjusting values.",
+                ? "Editing runtime values. Click below to save them back to the scene when Play Mode stops."
+                : "Edit Mode — changes are already persistent. Ctrl+S to save the scene.",
             MessageType.Info);
 
         using (new EditorGUI.DisabledScope(!Application.isPlaying))
         {
-            if (GUILayout.Button("Apply Play Mode Values To Edit Mode"))
-                ApplyPlayModeValues(poseReceiver);
+            if (GUILayout.Button("▶  Apply PoseReceiver Play Mode Values  →  Edit Mode", GUILayout.Height(28)))
+                CapturePlayModeValues(pr);
         }
+
+        // ── 3. HandFollow Live Tuning ──
+        EditorGUILayout.Space(14);
+        DrawHandFollowSection();
     }
 
-    static void ApplyPlayModeValues(PoseReceiver source)
+    // ── HandFollow Live Tuning section ──────────────────────────────────
+    void DrawHandFollowSection()
     {
-        if (source == null)
-            return;
+        EnsureStyles();
 
-        var scenePath = source.gameObject.scene.path;
-        if (string.IsNullOrEmpty(scenePath))
+        _hfFoldout = EditorGUILayout.BeginFoldoutHeaderGroup(_hfFoldout, "▸  HandFollow Live Tuning");
+        if (!_hfFoldout)
         {
-            Debug.LogWarning("[PoseReceiverEditor] Cannot apply values because the target is not part of a saved scene.");
+            EditorGUILayout.EndFoldoutHeaderGroup();
             return;
         }
 
-        var sceneObject = FindScenePoseReceiverByPath(source.transform.GetHierarchyPath());
-        if (sceneObject == null)
+        var hands = FindAllHandFollows();
+
+        if (hands.Length == 0)
         {
-            Debug.LogWarning("[PoseReceiverEditor] Failed to find matching edit-mode PoseReceiver object in the scene.");
+            EditorGUILayout.HelpBox("No HandFollow components found in the active scene.", MessageType.None);
+        }
+        else
+        {
+            // ── Motion responsiveness quick-set ──
+            EditorGUILayout.Space(4);
+            EditorGUILayout.LabelField("MOTION RESPONSIVENESS", _headerStyle);
+            EditorGUILayout.HelpBox(
+                "Slow / bullet-time movement?  →  Lower PoseReceiver.smoothing above.\n" +
+                "0.88 (default) ≈ 300 ms lag.  0.5 ≈ 67 ms.  0.3 ≈ 33 ms (mouse-like).",
+                MessageType.Warning);
+
+            EditorGUILayout.Space(8);
+
+            // ── Per-hand panels ──
+            foreach (var hf in hands)
+            {
+                if (hf == null) continue;
+                DrawHandFollowPanel(hf);
+                EditorGUILayout.Space(6);
+            }
+        }
+
+        // ── Apply button ──
+        EditorGUILayout.Space(4);
+        EditorGUILayout.HelpBox(
+            Application.isPlaying
+                ? "Adjust values above live during Play Mode, then click Apply to persist them to the scene."
+                : "Press Play to tune HandFollow values live, then click Apply to save back to scene.",
+            MessageType.None);
+
+        using (new EditorGUI.DisabledScope(!Application.isPlaying))
+        {
+            if (GUILayout.Button("▶  Apply HandFollow Play Mode Values  →  Edit Mode", GUILayout.Height(28)))
+                CaptureHandFollowValues(hands);
+        }
+
+        EditorGUILayout.EndFoldoutHeaderGroup();
+    }
+
+    static void DrawHandFollowPanel(HandFollow hf)
+    {
+        if (hf == null) return;
+
+        var so = new SerializedObject(hf);
+        so.Update();
+
+        // Header
+        var rect = EditorGUILayout.BeginVertical(GUI.skin.box);
+        EditorGUILayout.LabelField($"  {hf.gameObject.name}  [{hf.side}]", EditorStyles.boldLabel);
+        EditorGUILayout.Space(2);
+
+        EditorGUILayout.LabelField("── Position Mapping ──", EditorStyles.miniLabel);
+        DrawProp(so, "horizontalGain",       "Horizontal Gain");
+        DrawProp(so, "verticalGain",         "Vertical Gain");
+        DrawProp(so, "goalFrontOffset",      "Goal Front Offset (Z)");
+        DrawProp(so, "verticalCenter",       "Vertical Center");
+        DrawProp(so, "horizontalReachScale", "H Reach Scale");
+        DrawProp(so, "verticalReachScale",   "V Reach Scale");
+        DrawProp(so, "spreadBoost",          "Spread Boost");
+        DrawProp(so, "clampToPlayZone",      "Clamp To Play Zone");
+
+        EditorGUILayout.Space(4);
+        EditorGUILayout.LabelField("── Velocity Tilt ──", EditorStyles.miniLabel);
+        DrawProp(so, "maxTiltDeg", "Max Tilt °");
+        DrawProp(so, "tiltSpeed",  "Tilt Speed");
+
+        EditorGUILayout.Space(4);
+        EditorGUILayout.LabelField("── Wrist Roll ──", EditorStyles.miniLabel);
+        DrawProp(so, "useWristRoll",    "Use Wrist Roll");
+        DrawProp(so, "wristRollGain",   "Wrist Roll Gain");
+        DrawProp(so, "wristRollMax",    "Wrist Roll Max °");
+        DrawProp(so, "wristRollSpeed",  "Wrist Roll Speed");
+
+        EditorGUILayout.Space(4);
+        EditorGUILayout.LabelField("── Options ──", EditorStyles.miniLabel);
+        DrawProp(so, "mirrorX",         "Mirror X");
+        DrawProp(so, "fallbackToMouse", "Fallback To Mouse");
+
+        EditorGUILayout.EndVertical();
+
+        so.ApplyModifiedProperties();
+    }
+
+    static void DrawProp(SerializedObject so, string propName, string label)
+    {
+        var prop = so.FindProperty(propName);
+        if (prop != null)
+            EditorGUILayout.PropertyField(prop, new GUIContent(label));
+    }
+
+    static HandFollow[] FindAllHandFollows()
+    {
+        return FindObjectsOfType<HandFollow>();
+    }
+
+    // ── PoseReceiver capture / apply ────────────────────────────────────
+    static void CapturePlayModeValues(PoseReceiver source)
+    {
+        if (source == null) return;
+
+        SessionState.SetString(PR_PATH, source.transform.GetHierarchyPath());
+        SessionState.SetString(PR_JSON, EditorJsonUtility.ToJson(source));
+        SessionState.SetBool(PR_FLAG, true);
+
+        Debug.Log("[PoseReceiverEditor] PoseReceiver values captured. Will apply when Play Mode stops.");
+    }
+
+    static void ApplyCapturedPoseReceiverValues(string hierarchyPath, string json)
+    {
+        var target = FindScenePoseReceiverByPath(hierarchyPath);
+        if (target == null)
+        {
+            foreach (var pr in Resources.FindObjectsOfTypeAll<PoseReceiver>())
+            {
+                if (EditorUtility.IsPersistent(pr)) continue;
+                if ((pr.hideFlags & HideFlags.DontSave) != 0) continue;
+                target = pr;
+                break;
+            }
+        }
+
+        if (target == null)
+        {
+            Debug.LogWarning("[PoseReceiverEditor] Could not find a scene PoseReceiver to apply values to.");
             return;
         }
 
-        Undo.RecordObject(sceneObject, "Apply PoseReceiver Play Mode Values");
-        CopySerializedParameters(source, sceneObject);
-        EditorUtility.SetDirty(sceneObject);
-        EditorSceneManager.MarkSceneDirty(sceneObject.gameObject.scene);
-        Debug.Log("[PoseReceiverEditor] Applied current Play Mode values back to the scene object. Save the scene to keep them permanently.");
+        Undo.RecordObject(target, "Apply PoseReceiver Play Mode Values");
+        EditorJsonUtility.FromJsonOverwrite(json, target);
+        EditorUtility.SetDirty(target);
+        EditorSceneManager.MarkSceneDirty(target.gameObject.scene);
+
+        Debug.Log("[PoseReceiverEditor] PoseReceiver Play Mode values applied. Ctrl+S to save permanently.");
     }
 
     static PoseReceiver FindScenePoseReceiverByPath(string hierarchyPath)
     {
-        foreach (var poseReceiver in Resources.FindObjectsOfTypeAll<PoseReceiver>())
+        if (string.IsNullOrEmpty(hierarchyPath)) return null;
+
+        foreach (var pr in Resources.FindObjectsOfTypeAll<PoseReceiver>())
         {
-            if (EditorUtility.IsPersistent(poseReceiver))
-                continue;
-
-            if (!string.Equals(poseReceiver.transform.GetHierarchyPath(), hierarchyPath, System.StringComparison.Ordinal))
-                continue;
-
-            if ((poseReceiver.hideFlags & HideFlags.DontSave) != 0)
-                continue;
-
-            return poseReceiver;
+            if (EditorUtility.IsPersistent(pr)) continue;
+            if ((pr.hideFlags & HideFlags.DontSave) != 0) continue;
+            if (pr.transform.GetHierarchyPath() == hierarchyPath) return pr;
         }
 
         return null;
     }
 
-    static void CopySerializedParameters(PoseReceiver source, PoseReceiver destination)
+    // ── HandFollow capture / apply ───────────────────────────────────────
+    static void CaptureHandFollowValues(HandFollow[] hands)
     {
-        destination.inputSource = source.inputSource;
-        destination.bodySourceManager = source.bodySourceManager;
-        destination.port = source.port;
+        int count = 0;
+        foreach (var hf in hands)
+        {
+            if (hf == null) continue;
+            SessionState.SetString(HF_PATH + count, hf.transform.GetHierarchyPath());
+            SessionState.SetString(HF_JSON + count, EditorJsonUtility.ToJson(hf));
+            count++;
+        }
 
-        destination.kinectHorizontalPadding = source.kinectHorizontalPadding;
-        destination.kinectTopPadding = source.kinectTopPadding;
-        destination.kinectBottomPadding = source.kinectBottomPadding;
-        destination.mirrorKinectHorizontal = source.mirrorKinectHorizontal;
-        destination.swapKinectHands = source.swapKinectHands;
-        destination.maxKinectStepPerFrame = source.maxKinectStepPerFrame;
+        SessionState.SetInt(HF_COUNT, count);
+        SessionState.SetBool(HF_FLAG, true);
 
-        destination.enableCalibrationHotkeys = source.enableCalibrationHotkeys;
-        destination.toggleMirrorHotkey = source.toggleMirrorHotkey;
-        destination.toggleSwapHandsHotkey = source.toggleSwapHandsHotkey;
-        destination.logCalibrationHotkey = source.logCalibrationHotkey;
-        destination.logKinectHandDebug = source.logKinectHandDebug;
-        destination.debugLogInterval = source.debugLogInterval;
+        Debug.Log($"[PoseReceiverEditor] {count} HandFollow value(s) captured. Will apply when Play Mode stops.");
+    }
 
-        destination.smoothing = source.smoothing;
-        destination.kinectJitterDeadZone = source.kinectJitterDeadZone;
-        destination.kinectTeleportDistance = source.kinectTeleportDistance;
+    static void ApplyCapturedHandFollowValues()
+    {
+        int count = SessionState.GetInt(HF_COUNT, 0);
+        int applied = 0;
 
-        destination.enableStartupCalibration = source.enableStartupCalibration;
-        destination.useLedWallMountCalibrationBase = source.useLedWallMountCalibrationBase;
-        destination.ledWallWidthMeters = source.ledWallWidthMeters;
-        destination.ledWallHeightMeters = source.ledWallHeightMeters;
-        destination.kinectMountHeightMeters = source.kinectMountHeightMeters;
-        destination.playerUseDistanceMinMeters = source.playerUseDistanceMinMeters;
-        destination.playerUseDistanceMaxMeters = source.playerUseDistanceMaxMeters;
-        destination.targetPlayerDistanceMeters = source.targetPlayerDistanceMeters;
-        destination.distanceToleranceMeters = source.distanceToleranceMeters;
-        destination.kinectDownTiltDegrees = source.kinectDownTiltDegrees;
-        destination.autoEstimateDownTilt = source.autoEstimateDownTilt;
-        destination.venueBaseBlend = source.venueBaseBlend;
-        destination.calibrationDuration = source.calibrationDuration;
-        destination.calibrationMinSamples = source.calibrationMinSamples;
-        destination.calibrationHorizontalMargin = source.calibrationHorizontalMargin;
-        destination.calibrationTopMargin = source.calibrationTopMargin;
-        destination.calibrationBottomMargin = source.calibrationBottomMargin;
-        destination.autoApplyCalibratedBounds = source.autoApplyCalibratedBounds;
-        destination.autoTuneStabilizationFromCalibration = source.autoTuneStabilizationFromCalibration;
-        destination.calibrationDeadZoneMultiplier = source.calibrationDeadZoneMultiplier;
-        destination.calibrationMaxStepMultiplier = source.calibrationMaxStepMultiplier;
-        destination.calibrationTeleportMultiplier = source.calibrationTeleportMultiplier;
+        for (int i = 0; i < count; i++)
+        {
+            string path = SessionState.GetString(HF_PATH + i, "");
+            string json = SessionState.GetString(HF_JSON + i, "");
+            if (string.IsNullOrEmpty(json)) continue;
 
-        destination.stabilizeCloseHands = source.stabilizeCloseHands;
-        destination.closeHandsDistanceThreshold = source.closeHandsDistanceThreshold;
-        destination.closeHandsSwapBias = source.closeHandsSwapBias;
-        destination.closeHandsExtraSmoothing = source.closeHandsExtraSmoothing;
-        destination.closeHandsStepMultiplier = source.closeHandsStepMultiplier;
+            HandFollow target = FindHandFollowByPath(path);
+
+            if (target == null)
+            {
+                Debug.LogWarning($"[PoseReceiverEditor] Could not find HandFollow at path: {path}");
+                continue;
+            }
+
+            Undo.RecordObject(target, "Apply HandFollow Play Mode Values");
+            EditorJsonUtility.FromJsonOverwrite(json, target);
+            EditorUtility.SetDirty(target);
+            EditorSceneManager.MarkSceneDirty(target.gameObject.scene);
+            applied++;
+        }
+
+        if (applied > 0)
+            Debug.Log($"[PoseReceiverEditor] Applied {applied} HandFollow Play Mode value set(s). Ctrl+S to save permanently.");
+    }
+
+    static HandFollow FindHandFollowByPath(string hierarchyPath)
+    {
+        if (string.IsNullOrEmpty(hierarchyPath)) return null;
+
+        // Try exact path match first
+        foreach (var hf in Resources.FindObjectsOfTypeAll<HandFollow>())
+        {
+            if (EditorUtility.IsPersistent(hf)) continue;
+            if ((hf.hideFlags & HideFlags.DontSave) != 0) continue;
+            if (hf.transform.GetHierarchyPath() == hierarchyPath) return hf;
+        }
+
+        // Fallback: match by leaf name (last segment of path)
+        string leafName = hierarchyPath.Contains("/")
+            ? hierarchyPath.Substring(hierarchyPath.LastIndexOf('/') + 1)
+            : hierarchyPath;
+
+        foreach (var hf in Resources.FindObjectsOfTypeAll<HandFollow>())
+        {
+            if (EditorUtility.IsPersistent(hf)) continue;
+            if ((hf.hideFlags & HideFlags.DontSave) != 0) continue;
+            if (hf.gameObject.name == leafName) return hf;
+        }
+
+        return null;
+    }
+
+    // ── Play mode state change handler ───────────────────────────────────
+    static void OnPlayModeStateChanged(PlayModeStateChange state)
+    {
+        if (state != PlayModeStateChange.EnteredEditMode) return;
+
+        // Restore PoseReceiver
+        if (SessionState.GetBool(PR_FLAG, false))
+        {
+            SessionState.SetBool(PR_FLAG, false);
+            string path = SessionState.GetString(PR_PATH, "");
+            string json = SessionState.GetString(PR_JSON, "");
+            if (!string.IsNullOrEmpty(json))
+                ApplyCapturedPoseReceiverValues(path, json);
+        }
+
+        // Restore HandFollow(s)
+        if (SessionState.GetBool(HF_FLAG, false))
+        {
+            SessionState.SetBool(HF_FLAG, false);
+            ApplyCapturedHandFollowValues();
+        }
+    }
+
+    // ── Style helpers ────────────────────────────────────────────────────
+    static void EnsureStyles()
+    {
+        if (_headerStyle != null) return;
+
+        _headerStyle = new GUIStyle(EditorStyles.boldLabel)
+        {
+            fontSize = 11,
+            normal = { textColor = new Color(0.55f, 0.85f, 1f) }
+        };
     }
 }
 
+// ── Shared extension (must live outside the editor class) ────────────────
 static class TransformHierarchyPathExtensions
 {
     public static string GetHierarchyPath(this Transform transform)
     {
-        if (transform == null)
-            return string.Empty;
+        if (transform == null) return string.Empty;
 
         string path = transform.name;
         while (transform.parent != null)

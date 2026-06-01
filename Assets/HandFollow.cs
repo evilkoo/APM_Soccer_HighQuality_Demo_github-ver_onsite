@@ -26,6 +26,13 @@ public class HandFollow : MonoBehaviour
     [Header("Which hand?")]
     public Side side = Side.Right;
 
+    [Header("Auto-config lock")]
+    [Tooltip("When true, AutoBootstrap will NOT overwrite the tuning values below on Play. " +
+             "It is set automatically the first time AutoBootstrap configures this hand, and " +
+             "is preserved when you use 'Apply HandFollow Play Mode Values'. Untick to let " +
+             "AutoBootstrap re-apply its built-in defaults again.")]
+    public bool autoConfigured = false;
+
     [Header("Playing surface")]
     [Tooltip("Distance from camera to hand plane. Only used when useGoalSpace = false.")]
     public float depthZ = 4.5f;
@@ -45,6 +52,14 @@ public class HandFollow : MonoBehaviour
     public float goalFrontOffset = 0.55f;
     [Tooltip("Vertical centre offset (0 = pivot is at goal centre). Raise if goal centre is below shoulders.")]
     public float verticalCenter = 0.0f;
+    [Tooltip("Expand the final left/right world-space reach relative to playWidth. >1 lets the glove reach corners even when input range is conservative.")]
+    [Range(0.8f, 2.0f)] public float horizontalReachScale = 1.35f;
+    [Tooltip("Expand the final up/down world-space reach relative to playHeight. >1 helps reach top and bottom edges.")]
+    [Range(0.8f, 2.0f)] public float verticalReachScale = 1.30f;
+    [Tooltip("Clamp the final world-space position to a bounded area around the goal so extra reach does not let the glove drift too far away.")]
+    public bool clampToPlayZone = true;
+    [Tooltip("If enabled, map normalized input to the camera's visible area on the goal plane instead of only using playWidth/playHeight.")]
+    public bool useCameraViewportGoalMapping = true;
 
     [Header("Two-hand separation")]
     [Range(0f, 0.5f)] public float spreadBoost = 0.0f;
@@ -256,6 +271,27 @@ public class HandFollow : MonoBehaviour
         return value / divisor;
     }
 
+    bool TryMapViewportPointToGoalPlane(Vector2 norm, out Vector3 target)
+    {
+        target = default;
+
+        if (_cam == null || goalCenter == null)
+            return false;
+
+        Vector3 planeNormal = (_cam.transform.position - goalCenter.position).normalized;
+        if (planeNormal.sqrMagnitude < 0.0001f)
+            planeNormal = -_cam.transform.forward;
+
+        Plane goalPlane = new Plane(planeNormal, goalCenter.position);
+        Vector3 viewportPoint = new Vector3(norm.x, 1f - norm.y, 0f);
+        Ray ray = _cam.ViewportPointToRay(viewportPoint);
+        if (!goalPlane.Raycast(ray, out float enter) || enter <= 0f)
+            return false;
+
+        target = ray.GetPoint(enter);
+        return IsFinite(target);
+    }
+
     // ── Hide parent cube mesh ────────────────────────────────────────
     void HideParentMesh()
     {
@@ -304,8 +340,8 @@ public class HandFollow : MonoBehaviour
             norm = new Vector2(
                 Mathf.Clamp01(Input.mousePosition.x / Screen.width),
                 Mathf.Clamp01(Input.mousePosition.y / Screen.height));
-            if (mirrorX) norm.x = 1f - norm.x;
-            // mouse y is already bottom-up; flip so top of screen = top of goal
+            // Mouse fallback should match Game View direction directly.
+            // Do not apply mirrorX here; mirrorX is for camera/video driven pose input.
             norm.y = 1f - norm.y;
             havePose = true;
         }
@@ -316,13 +352,40 @@ public class HandFollow : MonoBehaviour
         // ── Map to world position ──
         if (useGoalSpace && goalCenter != null)
         {
-            // Explicit world-space play zone — reach and sensitivity are independent.
-            // norm.x 0..1 → goalCenter.x ± playWidth/2
-            // norm.y 0..1 (0=top) → goalCenter.y + verticalCenter ± playHeight/2 (inverted)
-            Vector3 target = new Vector3(
-                goalCenter.position.x + (norm.x - 0.5f) * playWidth,
-                goalCenter.position.y + verticalCenter + (0.5f - norm.y) * playHeight,
-                goalCenter.position.z);
+            float reachWidth = playWidth * Mathf.Max(0.1f, horizontalReachScale);
+            float reachHeight = playHeight * Mathf.Max(0.1f, verticalReachScale);
+
+            Vector3 target = goalCenter.position;
+            bool mappedFromViewport = false;
+            if (useCameraViewportGoalMapping)
+            {
+                mappedFromViewport = TryMapViewportPointToGoalPlane(norm, out target);
+                if (mappedFromViewport)
+                {
+                    target.x = goalCenter.position.x + (target.x - goalCenter.position.x) * Mathf.Max(0.1f, horizontalReachScale);
+                    target.y = goalCenter.position.y + verticalCenter + (target.y - goalCenter.position.y) * Mathf.Max(0.1f, verticalReachScale);
+                }
+            }
+
+            if (!mappedFromViewport)
+            {
+                // Fallback to explicit play rectangle when viewport-plane mapping is unavailable.
+                target = new Vector3(
+                    goalCenter.position.x + (norm.x - 0.5f) * reachWidth,
+                    goalCenter.position.y + verticalCenter + (0.5f - norm.y) * reachHeight,
+                    goalCenter.position.z);
+            }
+
+            if (clampToPlayZone && !mappedFromViewport)
+            {
+                float halfWidth = reachWidth * 0.5f;
+                float halfHeight = reachHeight * 0.5f;
+                target.x = Mathf.Clamp(target.x, goalCenter.position.x - halfWidth, goalCenter.position.x + halfWidth);
+                target.y = Mathf.Clamp(
+                    target.y,
+                    goalCenter.position.y + verticalCenter - halfHeight,
+                    goalCenter.position.y + verticalCenter + halfHeight);
+            }
 
             // Move the whole hand plane along the signed camera-to-goal direction.
             if (_cam != null)

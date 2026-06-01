@@ -94,6 +94,24 @@ public class PoseReceiver : MonoBehaviour
     [Range(2f, 10f)] public float calibrationMaxStepMultiplier = 5f;
     [Range(4f, 20f)] public float calibrationTeleportMultiplier = 10f;
 
+    [Header("Adaptive reach calibration")]
+    [Tooltip("Use startup calibration samples to remap the player's actual hand reach into the full gameplay area.")]
+    public bool enableAdaptiveReachCalibration = true;
+    [Tooltip("Keep expanding the calibrated reach window during Play Mode if the player stretches farther than the startup sample.")]
+    public bool adaptiveReachLiveExpansion = true;
+    [Tooltip("Extra horizontal margin added to the calibrated reach range.")]
+    [Range(0f, 0.3f)] public float adaptiveReachHorizontalMargin = 0.05f;
+    [Tooltip("Extra normalized room added above the highest calibrated hand reach.")]
+    [Range(0f, 0.3f)] public float adaptiveReachTopMargin = 0.04f;
+    [Tooltip("Extra normalized room added below the lowest calibrated hand reach.")]
+    [Range(0f, 0.3f)] public float adaptiveReachBottomMargin = 0.06f;
+    [Tooltip("Minimum normalized width preserved after adaptive reach calibration.")]
+    [Range(0.1f, 1f)] public float adaptiveReachMinWidth = 0.45f;
+    [Tooltip("Minimum normalized height preserved after adaptive reach calibration.")]
+    [Range(0.1f, 1f)] public float adaptiveReachMinHeight = 0.55f;
+    [Tooltip("How quickly runtime reach bounds expand toward newly observed extremes.")]
+    [Range(0.01f, 1f)] public float adaptiveReachExpansionLerp = 0.35f;
+
     [Header("Kinect live calibration")]
     [Tooltip("Allow runtime hotkeys for quickly calibrating Kinect mirror/swap behaviour in Play Mode.")]
     public bool enableCalibrationHotkeys = true;
@@ -150,6 +168,10 @@ public class PoseReceiver : MonoBehaviour
     public float calibratedTopY = 1.8f;
     public float calibratedBottomY = 0.4f;
     public float measuredKinectJitter = 0.01f;
+    public float calibratedReachMinX = 0f;
+    public float calibratedReachMaxX = 1f;
+    public float calibratedReachMinY = 0f;
+    public float calibratedReachMaxY = 1f;
 
     UdpClient _udp;
     Thread _thread;
@@ -178,6 +200,14 @@ public class PoseReceiver : MonoBehaviour
     Vector2 _prevCalibrationLeftWrist;
     Vector2 _prevCalibrationRightWrist;
     bool _hasPrevCalibrationWrists;
+    float _calibrationReachMinX = 1f;
+    float _calibrationReachMaxX = 0f;
+    float _calibrationReachMinY = 1f;
+    float _calibrationReachMaxY = 0f;
+    float _runtimeReachMinX = 0f;
+    float _runtimeReachMaxX = 1f;
+    float _runtimeReachMinY = 0f;
+    float _runtimeReachMaxY = 1f;
 
     public bool IsCalibrationRunning => calibrationState == StartupCalibrationState.Sampling;
     public bool IsCalibrationComplete => calibrationState == StartupCalibrationState.Complete;
@@ -264,6 +294,11 @@ public class PoseReceiver : MonoBehaviour
         _sumCalibrationShoulderY = 0f;
         _sumCalibrationJitter = 0f;
         _hasPrevCalibrationWrists = false;
+        _calibrationReachMinX = 1f;
+        _calibrationReachMaxX = 0f;
+        _calibrationReachMinY = 1f;
+        _calibrationReachMaxY = 0f;
+        ResetRuntimeAdaptiveReach();
 
         Debug.Log("[PoseReceiver] Startup calibration started.");
     }
@@ -309,6 +344,38 @@ public class PoseReceiver : MonoBehaviour
             kinectJitterDeadZone = Mathf.Clamp(measuredKinectJitter * calibrationDeadZoneMultiplier, 0.002f, 0.08f);
             maxKinectStepPerFrame = Mathf.Clamp(measuredKinectJitter * calibrationMaxStepMultiplier, 0.02f, 0.25f);
             kinectTeleportDistance = Mathf.Clamp(measuredKinectJitter * calibrationTeleportMultiplier, maxKinectStepPerFrame, 0.45f);
+        }
+
+        if (enableAdaptiveReachCalibration)
+        {
+            calibratedReachMinX = _calibrationReachMinX;
+            calibratedReachMaxX = _calibrationReachMaxX;
+            calibratedReachMinY = _calibrationReachMinY;
+            calibratedReachMaxY = _calibrationReachMaxY;
+
+            ExpandReachRange(
+                ref calibratedReachMinX,
+                ref calibratedReachMaxX,
+                Mathf.Max(0f, adaptiveReachHorizontalMargin),
+                Mathf.Max(0.1f, adaptiveReachMinWidth));
+
+            calibratedReachMinY = Mathf.Clamp01(calibratedReachMinY - Mathf.Max(0f, adaptiveReachTopMargin));
+            calibratedReachMaxY = Mathf.Clamp01(calibratedReachMaxY + Mathf.Max(0f, adaptiveReachBottomMargin));
+            ExpandReachRange(
+                ref calibratedReachMinY,
+                ref calibratedReachMaxY,
+                0f,
+                Mathf.Max(0.1f, adaptiveReachMinHeight));
+
+            ResetRuntimeAdaptiveReach();
+        }
+        else
+        {
+            calibratedReachMinX = 0f;
+            calibratedReachMaxX = 1f;
+            calibratedReachMinY = 0f;
+            calibratedReachMaxY = 1f;
+            ResetRuntimeAdaptiveReach();
         }
 
         calibrationState = StartupCalibrationState.Complete;
@@ -577,6 +644,15 @@ public class PoseReceiver : MonoBehaviour
         Vector2 leftElbowNorm = ToNormalizedKinectPoint(elbowLeft.Position.X, elbowLeft.Position.Y, centerX, halfWidth, topY, bottomY);
         Vector2 rightElbowNorm = ToNormalizedKinectPoint(elbowRight.Position.X, elbowRight.Position.Y, centerX, halfWidth, topY, bottomY);
 
+        if (enableAdaptiveReachCalibration && IsCalibrationComplete)
+        {
+            UpdateRuntimeAdaptiveReach(leftWristNorm, rightWristNorm);
+            leftWristNorm = RemapAdaptiveReach(leftWristNorm);
+            rightWristNorm = RemapAdaptiveReach(rightWristNorm);
+            leftElbowNorm = RemapAdaptiveReach(leftElbowNorm);
+            rightElbowNorm = RemapAdaptiveReach(rightElbowNorm);
+        }
+
         ApplyKinectCalibration(ref leftWristNorm, ref rightWristNorm, ref leftElbowNorm, ref rightElbowNorm);
 
         bool handsAreClose = AreHandsClose(leftWristNorm, rightWristNorm);
@@ -663,6 +739,8 @@ public class PoseReceiver : MonoBehaviour
 
         Vector2 leftNorm = ToNormalizedKinectPoint(leftWristX, leftWristY, centerX, sampledHalfWidth, sampledTopY, sampledBottomY);
         Vector2 rightNorm = ToNormalizedKinectPoint(rightWristX, rightWristY, centerX, sampledHalfWidth, sampledTopY, sampledBottomY);
+        AccumulateReach(leftNorm);
+        AccumulateReach(rightNorm);
 
         if (_hasPrevCalibrationWrists)
         {
@@ -767,8 +845,88 @@ public class PoseReceiver : MonoBehaviour
         Debug.Log(
             $"[PoseReceiver] {reason} | inputSource={inputSource} mirror={mirrorKinectHorizontal} swap={swapKinectHands} " +
             $"| calibState={calibrationState} distance={measuredPlayerDistanceMeters:F2}m ground={measuredPlayerGroundDistanceMeters:F2}m acceptable={isPlayerDistanceAcceptable} tilt={estimatedKinectDownTiltDegrees:F1}deg " +
+            $"| reachX=({calibratedReachMinX:F3},{calibratedReachMaxX:F3}) runtimeX=({_runtimeReachMinX:F3},{_runtimeReachMaxX:F3}) " +
+            $"reachY=({calibratedReachMinY:F3},{calibratedReachMaxY:F3}) runtimeY=({_runtimeReachMinY:F3},{_runtimeReachMaxY:F3}) " +
             $"| leftWrist01={leftWrist01} rightWrist01={rightWrist01} leftElbow01={leftElbow01} rightElbow01={rightElbow01} " +
             $"| hotkeys(F1/F2/F3)={toggleMirrorHotkey}/{toggleSwapHandsHotkey}/{logCalibrationHotkey}");
+    }
+
+    void AccumulateReach(Vector2 normalizedPoint)
+    {
+        _calibrationReachMinX = Mathf.Min(_calibrationReachMinX, normalizedPoint.x);
+        _calibrationReachMaxX = Mathf.Max(_calibrationReachMaxX, normalizedPoint.x);
+        _calibrationReachMinY = Mathf.Min(_calibrationReachMinY, normalizedPoint.y);
+        _calibrationReachMaxY = Mathf.Max(_calibrationReachMaxY, normalizedPoint.y);
+    }
+
+    void ResetRuntimeAdaptiveReach()
+    {
+        _runtimeReachMinX = calibratedReachMinX;
+        _runtimeReachMaxX = calibratedReachMaxX;
+        _runtimeReachMinY = calibratedReachMinY;
+        _runtimeReachMaxY = calibratedReachMaxY;
+    }
+
+    void UpdateRuntimeAdaptiveReach(Vector2 leftWrist, Vector2 rightWrist)
+    {
+        if (!adaptiveReachLiveExpansion)
+            return;
+
+        ExpandRuntimeEdge(ref _runtimeReachMinX, Mathf.Min(leftWrist.x, rightWrist.x), true);
+        ExpandRuntimeEdge(ref _runtimeReachMaxX, Mathf.Max(leftWrist.x, rightWrist.x), false);
+        ExpandRuntimeEdge(ref _runtimeReachMinY, Mathf.Min(leftWrist.y, rightWrist.y), true);
+        ExpandRuntimeEdge(ref _runtimeReachMaxY, Mathf.Max(leftWrist.y, rightWrist.y), false);
+    }
+
+    void ExpandRuntimeEdge(ref float current, float target, bool isMin)
+    {
+        float lerp = Mathf.Clamp01(adaptiveReachExpansionLerp);
+        if (isMin)
+        {
+            if (target < current)
+                current = Mathf.Lerp(current, target, lerp);
+        }
+        else
+        {
+            if (target > current)
+                current = Mathf.Lerp(current, target, lerp);
+        }
+    }
+
+    Vector2 RemapAdaptiveReach(Vector2 normalizedPoint)
+    {
+        float minX = Mathf.Min(_runtimeReachMinX, _runtimeReachMaxX - 0.01f);
+        float maxX = Mathf.Max(_runtimeReachMaxX, minX + 0.01f);
+        float minY = Mathf.Min(_runtimeReachMinY, _runtimeReachMaxY - 0.01f);
+        float maxY = Mathf.Max(_runtimeReachMaxY, minY + 0.01f);
+
+        return new Vector2(
+            Mathf.Clamp01(Mathf.InverseLerp(minX, maxX, normalizedPoint.x)),
+            Mathf.Clamp01(Mathf.InverseLerp(minY, maxY, normalizedPoint.y)));
+    }
+
+    void ExpandReachRange(ref float min, ref float max, float margin, float minimumSpan)
+    {
+        min = Mathf.Clamp01(min - Mathf.Max(0f, margin));
+        max = Mathf.Clamp01(max + Mathf.Max(0f, margin));
+
+        float span = max - min;
+        if (span >= minimumSpan)
+            return;
+
+        float center = 0.5f * (min + max);
+        float half = 0.5f * minimumSpan;
+        min = Mathf.Clamp01(center - half);
+        max = Mathf.Clamp01(center + half);
+
+        span = max - min;
+        if (span < minimumSpan)
+        {
+            if (min <= 0f)
+                max = Mathf.Clamp01(min + minimumSpan);
+            else if (max >= 1f)
+                min = Mathf.Clamp01(max - minimumSpan);
+        }
     }
 
     bool IsPlayerDistanceWithinCalibrationZone(float directDistanceMeters, float groundDistanceMeters)

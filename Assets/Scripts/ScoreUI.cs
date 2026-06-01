@@ -118,8 +118,22 @@ public class ScoreUI : MonoBehaviour
                 DrawCalibrationOverlay(pr);
                 break;
 
+            case GameManager.State.Countdown:
+                DrawCountdownOverlay(gm);
+                break;
+
             case GameManager.State.Playing:
-                if (gm.timeRemaining <= 10f)
+                if (gm.CurrentPhase() == GameManager.PlayPhase.Tutorial)
+                {
+                    var ts = Style(54, FontStyle.Bold, TextAnchor.MiddleCenter, accentGreen);
+                    GUI.Label(new Rect(0, H * 0.10f, W, 70), "教學示範球 — 接住第一球！", ts);
+                }
+                else if (gm.CurrentPhase() == GameManager.PlayPhase.SpecialBalls)
+                {
+                    var ss = Style(58, FontStyle.Bold, TextAnchor.MiddleCenter, accentGold);
+                    GUI.Label(new Rect(0, H * 0.08f, W, 80), "SPECIAL BALLS!", ss);
+                }
+                else if (gm.CurrentPhase() == GameManager.PlayPhase.FinalRush)
                 {
                     var fs = Style(64, FontStyle.Bold, TextAnchor.MiddleCenter, timerUrgent);
                     GUI.Label(new Rect(0, H * 0.08f, W, 80), "FINAL 10 SECONDS!", fs);
@@ -183,6 +197,17 @@ public class ScoreUI : MonoBehaviour
             : $"Debug: 按住 {gm.debugReadyKey} 模擬雙手舉起";
         GUI.Label(new Rect(0, barY + 72f, W, 36f), debugReadyText, _small);
         GUI.Label(new Rect(0, barY + 104f, W, 36f), "Debug: 按 SPACE 直接開始", _small);
+    }
+
+    void DrawCountdownOverlay(GameManager gm)
+    {
+        float W = Screen.width, H = Screen.height;
+        int n = Mathf.CeilToInt(Mathf.Max(0f, gm.countdownRemaining));
+        string label = n > 0 ? n.ToString() : "GO!";
+        Color c = n > 0 ? accentGold : accentGreen;
+        var bigNum = Style(220, FontStyle.Bold, TextAnchor.MiddleCenter, c);
+        GUI.Label(new Rect(0, H * 0.22f, W, 280), label, bigNum);
+        GUI.Label(new Rect(0, H * 0.62f, W, 50), "預備守門！ Get Ready!", _med);
     }
 
     void DrawCalibrationOverlay(PoseReceiver pr)
@@ -271,8 +296,36 @@ public class ScoreUI : MonoBehaviour
         GUI.Label(new Rect(cX, y, cW, 40),
             $"擋到 {gm.saves}  |  漏波 {gm.misses}  |  最長 Combo ×{gm.maxCombo}", _med); y += 50;
         GUI.Label(new Rect(cX, y, cW, 34),
-            $"玩家 Player: {gm.currentPlayerName}", _small); y += 34;
-        GUI.Label(new Rect(cX, y, cW, 34),
-            "按 SPACE 再玩  /  Press SPACE to play again", _small);
+            $"玩家 Player: {gm.currentPlayerName}", _small); y += 40;
+
+        if (gm.allowResultHandsUpRestart)
+        {
+            // Hands-up to restart for the next player (体感, no keyboard needed).
+            float barW = cW * 0.62f;
+            float barH = 24f;
+            float barX = cX + (cW - barW) * 0.5f;
+            float barY = y;
+
+            float pct = Mathf.Clamp01(gm.resultRestartProgress01);
+            Color fillCol = gm.isReadyPoseActive ? accentGreen : new Color(0.55f, 0.55f, 0.55f);
+            _readyFillTex.SetPixel(0, 0, fillCol); _readyFillTex.Apply();
+            GUI.DrawTexture(new Rect(barX, barY, barW, barH), _readyBgTex);
+            GUI.DrawTexture(new Rect(barX, barY, barW * pct, barH), _readyFillTex);
+            y += barH + 8;
+
+            string prompt;
+            if (!gm.isResultRestartArmed)
+                prompt = "請放下雙手...  /  Lower your hands...";
+            else if (gm.isReadyPoseActive)
+                prompt = $"下一位玩家準備中 {gm.resultRestartProgress01 * gm.readyHoldDuration:0.0} / {gm.readyHoldDuration:0.0}s";
+            else
+                prompt = "下一位玩家：雙手舉起並維持開始  /  Next player: raise both hands to start";
+            GUI.Label(new Rect(cX, y, cW, 34), prompt, _small);
+        }
+        else
+        {
+            GUI.Label(new Rect(cX, y, cW, 34),
+                "按 SPACE 再玩  /  Press SPACE to play again", _small);
+        }
     }
 }

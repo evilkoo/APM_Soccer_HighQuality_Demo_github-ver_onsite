@@ -14,6 +14,8 @@ public static class AutoBootstrap
     const float LedWallAspect = 2307f / 1346f;
     const float HandHorizontalGain = 3.2f;
     const float HandVerticalGain = 1.25f;
+    const float HandHorizontalReachScale = 1.35f;
+    const float HandVerticalReachScale = 1.30f;
     const float HandGoalFrontOffset = -10.26f;
     const float HandColliderRadius = 0.45f;
     const float PlayerUseDistanceMinMeters = 1.8f;
@@ -38,8 +40,16 @@ public static class AutoBootstrap
         EnsureComp<SaveFX>(gmGo);
         SetupGameManager(gameManager);
 
-        var prGo = FindOrCreate("_PoseReceiver");
-        var poseReceiver = EnsureComp<PoseReceiver>(prGo);
+        // Use the already-existing PoseReceiver singleton first (it may live in
+        // DontDestroyOnLoad from a previous scene load). Creating a duplicate would
+        // get immediately destroyed by Awake, so our tuning would never reach the
+        // instance that actually drives gameplay.
+        var poseReceiver = PoseReceiver.Instance;
+        if (poseReceiver == null)
+        {
+            var prGo = FindOrCreate("_PoseReceiver");
+            poseReceiver = EnsureComp<PoseReceiver>(prGo);
+        }
         SetupPoseReceiver(poseReceiver);
 
         SetupCameraAndGoal();
@@ -54,6 +64,14 @@ public static class AutoBootstrap
         gameManager.calibrationTimeout = Mathf.Max(gameManager.calibrationTimeout, 6f);
         gameManager.allowRoundStartWhenCalibrationFails = true;
 
+        // Flow table alignment: 49s active play window (flow 11-60s) + 3-2-1 opening countdown.
+        gameManager.roundDuration = 49f;
+        gameManager.countdownDuration = 3f;
+        gameManager.tutorialEnd = 5f;
+        gameManager.basicRallyEnd = 19f;
+        gameManager.advancedEnd = 31f;
+        gameManager.specialBallsEnd = 39f;
+
         gameManager.autoCreateMissZone = true;
         gameManager.missZoneSize = new Vector2(LedWallWidthMeters + 0.8f, LedWallHeightMeters + 0.7f);
         gameManager.missZoneDepth = 0.35f;
@@ -63,6 +81,13 @@ public static class AutoBootstrap
     {
         if (poseReceiver == null)
             return;
+
+        // Responsive smoothing fix:
+        // Default PoseReceiver.smoothing=0.88 → ~300ms lag ("bullet time").
+        // 0.5 at 60fps reaches 90% of target in ~4 frames (~67ms). Good balance.
+        // Lower = snappier (0.3 ≈ mouse-like), higher = steadier but laggier.
+        if (poseReceiver.smoothing > 0.5f)
+            poseReceiver.smoothing = 0.5f;
 
         poseReceiver.enableStartupCalibration = true;
         poseReceiver.useLedWallMountCalibrationBase = true;
@@ -112,17 +137,36 @@ public static class AutoBootstrap
     {
         var go = hf.gameObject;
 
-        hf.useGoalSpace = true;
-        hf.playWidth = LedWallWidthMeters;
-        hf.playHeight = LedWallHeightMeters;
-        hf.goalFrontOffset = HandGoalFrontOffset;
-        hf.verticalCenter = 0f;
-        hf.horizontalGain = HandHorizontalGain;
-        hf.verticalGain = HandVerticalGain;
-        hf.spreadBoost = 0f;
-        hf.preserveSceneRotation = true;
-        hf.depthZ = 4.5f;
-        hf.maxTiltDeg = Mathf.Min(hf.maxTiltDeg, 24f);
+        // Only apply built-in default tuning the FIRST time (or when the user has
+        // explicitly unticked autoConfigured). Once configured / tuned via the
+        // "Apply HandFollow Play Mode Values" button, AutoBootstrap must NOT
+        // overwrite the user's saved values on every Play.
+        if (!hf.autoConfigured)
+        {
+            hf.useGoalSpace = true;
+            hf.playWidth = LedWallWidthMeters;
+            hf.playHeight = LedWallHeightMeters;
+            hf.goalFrontOffset = HandGoalFrontOffset;
+            hf.verticalCenter = 0f;
+            hf.horizontalGain = HandHorizontalGain;
+            hf.verticalGain = HandVerticalGain;
+            hf.horizontalReachScale = HandHorizontalReachScale;
+            hf.verticalReachScale = HandVerticalReachScale;
+            hf.clampToPlayZone = false;
+            hf.useCameraViewportGoalMapping = true;
+            hf.spreadBoost = 0f;
+            hf.preserveSceneRotation = true;
+            hf.depthZ = 4.5f;
+            hf.maxTiltDeg = Mathf.Min(hf.maxTiltDeg, 24f);
+            hf.autoConfigured = true;
+            Debug.Log($"[AutoBootstrap] Hand '{go.name}' got first-time default tuning (autoConfigured=true).");
+        }
+        else
+        {
+            Debug.Log($"[AutoBootstrap] Hand '{go.name}' already autoConfigured — keeping user-tuned values.");
+        }
+
+        // Always (re)wire structural references — these are not user-tuned values.
         if (hf.goalCenter == null)
         {
             var goal = GameObject.Find("GOAL_HERE") ?? GameObject.Find("GOAL_CENTER") ?? GameObject.Find("GoalCenter");

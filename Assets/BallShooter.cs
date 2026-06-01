@@ -32,19 +32,28 @@ public class BallShooter : MonoBehaviour
     public float goalMinH   = 0.35f;
     public float goalMaxH   = 3.0f;
 
-    [Header("Difficulty — Phase 1 (0–20s)")]
-    public float phase1FlightTime = 1.7f;   // was 1.4 — longer air time for easier blocking
-    public float phase1Interval   = 3.0f;
+    [Header("Difficulty — Tutorial (flow Part 4, play 0-5s)")]
+    [Tooltip("Single slow ball straight down the middle so the player learns the mechanic.")]
+    public float tutorialFlightTime = 2.0f;
+    public float tutorialInterval   = 3.5f;
 
-    [Header("Difficulty — Phase 2 (20–40s)")]
-    public float phase2FlightTime = 1.3f;   // was 1.1
-    public float phase2Interval   = 2.2f;
+    [Header("Difficulty — Basic Rally (flow Part 5, play 5-19s)")]
+    public float basicFlightTime = 1.7f;
+    public float basicInterval   = 3.0f;
 
-    [Header("Difficulty — Phase 3 Frenzy (40–60s)")]
-    public float phase3FlightTime = 1.0f;   // was 0.85
-    public float phase3Interval   = 1.5f;
-    [Tooltip("Phase 3: shoot 2 balls in quick succession")]
-    public bool  phase3DoubleFire = true;
+    [Header("Difficulty — Advanced (flow Part 6, play 19-31s)")]
+    public float advancedFlightTime = 1.3f;
+    public float advancedInterval   = 2.2f;
+
+    [Header("Difficulty — Special Balls (flow Part 7, play 31-39s)")]
+    public float specialFlightTime = 1.15f;
+    public float specialInterval   = 2.0f;
+
+    [Header("Difficulty — Final Rush (flow Part 8, play 39-49s)")]
+    public float finalFlightTime = 1.0f;
+    public float finalInterval   = 1.5f;
+    [Tooltip("Final Rush: shoot 2 balls in quick succession")]
+    public bool  finalDoubleFire = true;
 
     [Header("Shot variety")]
     [Tooltip("Lateral range (± meters) the NPC foot shifts. Low default so most balls still come from centre.")]
@@ -96,14 +105,14 @@ public class BallShooter : MonoBehaviour
         _nextFire -= Time.deltaTime;
         if (_nextFire <= 0f)
         {
-            float elapsed = GameManager.Instance.roundDuration - GameManager.Instance.timeRemaining;
-            GetPhaseSettings(elapsed, out float flightT, out float interval);
+            var phase = GameManager.Instance.CurrentPhase();
+            GetPhaseSettings(phase, out float flightT, out float interval);
             _nextFire = interval;
 
             StartCoroutine(KickAndFire(flightT));
 
-            // Phase 3 double fire
-            if (elapsed >= 40f && phase3DoubleFire)
+            // Final Rush double fire (flow Part 8 "Final 10 Seconds")
+            if (phase == GameManager.PlayPhase.FinalRush && finalDoubleFire)
                 StartCoroutine(DelayedKickAndFire(0.6f, flightT));
         }
     }
@@ -122,19 +131,32 @@ public class BallShooter : MonoBehaviour
         // Wait for wind-up phase (about 30% of anim)
         yield return new WaitForSeconds(flightTime * 0.21f);
 
-        // 2. Spawn ball at NPC foot — with lateral + depth spread so shots come from varied angles
+        // 2. Spawn ball at NPC foot — with lateral + depth spread so shots come from varied angles.
+        //    Tutorial ball comes straight from the centre (flow Part 4) so it reads clearly.
         Vector3 baseOrigin = (_npc != null) ? _npc.FootWorldPos
                            : (spawnPoint != null ? spawnPoint.position : transform.position);
+        float spreadXNow = (GameManager.Instance != null && GameManager.Instance.CurrentPhase() == GameManager.PlayPhase.Tutorial)
+                         ? 0f : originSpreadX;
         Vector3 origin = baseOrigin + new Vector3(
-            Random.Range(-originSpreadX, originSpreadX),
+            Random.Range(-spreadXNow, spreadXNow),
             0f,
             Random.Range(-originSpreadZ, originSpreadZ));
+
+        var phase = GameManager.Instance != null ? GameManager.Instance.CurrentPhase()
+                                                  : GameManager.PlayPhase.BasicRally;
+        bool isTutorial = phase == GameManager.PlayPhase.Tutorial;
+        // Advanced phase onward unlocks high/low/diagonal variation shots.
+        bool allowVariationShots = phase != GameManager.PlayPhase.Tutorial
+                                 && phase != GameManager.PlayPhase.BasicRally;
 
         // 3. Pick shot type (chip / driver / normal) — modifies flight time & height bias
         float roll = Random.value;
         ShotType shot = ShotType.Normal;
-        if (roll < chipShotChance) shot = ShotType.Chip;
-        else if (roll < chipShotChance + driverShotChance) shot = ShotType.Driver;
+        if (allowVariationShots)
+        {
+            if (roll < chipShotChance) shot = ShotType.Chip;
+            else if (roll < chipShotChance + driverShotChance) shot = ShotType.Driver;
+        }
 
         float shotFlightTime = flightTime;
         float yMin = goalMinH, yMax = goalMaxH;
@@ -155,7 +177,21 @@ public class BallShooter : MonoBehaviour
             baseTarget.x = Camera.main.transform.position.x;
 
         float tx, ty;
-        if (Random.value < cornerShotChance)
+        if (isTutorial)
+        {
+            // Flow Part 4: slow ball, straight middle, easy first save.
+            tx = Random.Range(-0.4f, 0.4f);
+            ty = Mathf.Lerp(yMin, yMax, 0.45f);
+        }
+        else if (phase == GameManager.PlayPhase.BasicRally)
+        {
+            // Flow Part 5: ball comes from left / centre / right at medium height.
+            int lane = Random.Range(0, 3); // 0=left, 1=centre, 2=right
+            float laneX = lane == 0 ? -goalHalfW * 0.7f : lane == 2 ? goalHalfW * 0.7f : 0f;
+            tx = laneX + Random.Range(-0.4f, 0.4f);
+            ty = Mathf.Lerp(yMin, yMax, Random.Range(0.3f, 0.7f));
+        }
+        else if (allowVariationShots && Random.value < cornerShotChance)
         {
             // Pick a corner, then fuzz slightly so it isn't the exact same pixel
             float cornerX = (Random.value < 0.5f ? -1f : 1f) * goalHalfW * cornerBias;
@@ -173,8 +209,8 @@ public class BallShooter : MonoBehaviour
         // 5. Calculate arc velocity
         Vector3 vel = CalcArcVelocity(origin, target, shotFlightTime);
 
-        // 5. Choose ball kind
-        BallKind kind = ChooseKind(GameManager.Instance.timeRemaining);
+        // 5. Choose ball kind (driven by current play phase)
+        BallKind kind = ChooseKind(phase);
 
         // 6. Instantiate
         if (ballPrefab == null) yield break;
@@ -244,18 +280,29 @@ public class BallShooter : MonoBehaviour
             d.z / T);
     }
 
-    void GetPhaseSettings(float elapsed, out float flightT, out float interval)
+    void GetPhaseSettings(GameManager.PlayPhase phase, out float flightT, out float interval)
     {
-        if (elapsed < 20f) { flightT = phase1FlightTime; interval = phase1Interval; }
-        else if (elapsed < 40f) { flightT = phase2FlightTime; interval = phase2Interval; }
-        else { flightT = phase3FlightTime; interval = phase3Interval; }
+        switch (phase)
+        {
+            case GameManager.PlayPhase.Tutorial:     flightT = tutorialFlightTime; interval = tutorialInterval; break;
+            case GameManager.PlayPhase.BasicRally:   flightT = basicFlightTime;    interval = basicInterval;    break;
+            case GameManager.PlayPhase.Advanced:     flightT = advancedFlightTime; interval = advancedInterval; break;
+            case GameManager.PlayPhase.SpecialBalls: flightT = specialFlightTime;  interval = specialInterval;  break;
+            case GameManager.PlayPhase.FinalRush:    flightT = finalFlightTime;    interval = finalInterval;    break;
+            default:                                 flightT = basicFlightTime;    interval = basicInterval;    break;
+        }
     }
 
-    static BallKind ChooseKind(float timeLeft)
+    static BallKind ChooseKind(GameManager.PlayPhase phase)
     {
+        // Tutorial: always a plain ball so the first touch is easy and clear.
+        if (phase == GameManager.PlayPhase.Tutorial) return BallKind.Normal;
+
         float r = Random.value;
-        // More gold balls in final 15 seconds
-        float goldChance = timeLeft <= 15f ? 0.18f : 0.08f;
+        // Special Balls phase (flow Part 7) heavily features gold / special balls.
+        float goldChance = phase == GameManager.PlayPhase.SpecialBalls ? 0.45f
+                         : phase == GameManager.PlayPhase.FinalRush ? 0.22f
+                         : 0.08f;
         if (r < goldChance) return BallKind.Gold;
         if (r < goldChance + 0.22f) return BallKind.Spin;
         return BallKind.Normal;
@@ -270,13 +317,17 @@ public class BallShooter : MonoBehaviour
         goalMinH = Mathf.Clamp(goalMinH, MinGoalHeight, MaxGoalHeight);
         goalMaxH = Mathf.Clamp(goalMaxH, goalMinH + 0.15f, MaxGoalHeight);
 
-        phase1FlightTime = Mathf.Clamp(phase1FlightTime, 1.4f, MaxFlightTime);
-        phase2FlightTime = Mathf.Clamp(phase2FlightTime, 1.1f, phase1FlightTime);
-        phase3FlightTime = Mathf.Clamp(phase3FlightTime, MinFlightTime, phase2FlightTime);
+        tutorialFlightTime = Mathf.Clamp(tutorialFlightTime, 1.6f, MaxFlightTime);
+        basicFlightTime    = Mathf.Clamp(basicFlightTime, 1.4f, tutorialFlightTime);
+        advancedFlightTime = Mathf.Clamp(advancedFlightTime, 1.1f, basicFlightTime);
+        specialFlightTime  = Mathf.Clamp(specialFlightTime, 1.0f, advancedFlightTime);
+        finalFlightTime    = Mathf.Clamp(finalFlightTime, MinFlightTime, specialFlightTime);
 
-        phase1Interval = Mathf.Clamp(phase1Interval, 2.5f, MaxInterval);
-        phase2Interval = Mathf.Clamp(phase2Interval, 1.8f, phase1Interval);
-        phase3Interval = Mathf.Clamp(phase3Interval, MinInterval, phase2Interval);
+        tutorialInterval = Mathf.Clamp(tutorialInterval, 3.0f, MaxInterval);
+        basicInterval    = Mathf.Clamp(basicInterval, 2.5f, tutorialInterval);
+        advancedInterval = Mathf.Clamp(advancedInterval, 1.8f, basicInterval);
+        specialInterval  = Mathf.Clamp(specialInterval, 1.6f, advancedInterval);
+        finalInterval    = Mathf.Clamp(finalInterval, MinInterval, specialInterval);
 
         originSpreadX = Mathf.Clamp(originSpreadX, 0f, MaxOriginSpreadX);
         originSpreadZ = Mathf.Clamp(originSpreadZ, 0f, MaxOriginSpreadZ);

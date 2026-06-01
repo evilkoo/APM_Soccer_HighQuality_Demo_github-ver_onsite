@@ -8,17 +8,43 @@ public class GameManager : MonoBehaviour
     {
         AttractReady,
         Calibrating,
+        Countdown,
         Playing,
         ScoreCheck,
         NameInput,
         ResultShow
     }
 
+    // Client flow table Part 4-8 difficulty stages, driven by playClock.
+    public enum PlayPhase
+    {
+        Tutorial,     // play 0-5s   (flow 11-16s) 教學示範球
+        BasicRally,   // play 5-19s  (flow 16-30s) 基本守門回合
+        Advanced,     // play 19-31s (flow 30-42s) 進階變化球
+        SpecialBalls, // play 31-39s (flow 42-50s) 特別球回合
+        FinalRush     // play 39-49s (flow 50-60s) 最後10秒高潮
+    }
+
     [Header("Round settings")]
-    public float roundDuration = 60f;
+    [Tooltip("Active play window in seconds (flow table 11-60s = 49s).")]
+    public float roundDuration = 49f;
+    [Tooltip("3-2-1 opening countdown duration (flow table Part 3, 8-11s).")]
+    public float countdownDuration = 3f;
     public float scoreCheckDuration = 1.5f;
     public bool forceNameInput = false;
     public float resultShowDuration = 0f;
+
+    [Header("Result restart (hands-up to play again / next player)")]
+    [Tooltip("Let the next player restart from the result screen by raising both hands and holding.")]
+    public bool allowResultHandsUpRestart = true;
+    [Tooltip("Ignore the ready pose for this long after the result screen appears, so the player who just finished doesn't instantly restart.")]
+    public float resultRestartArmDelay = 1.5f;
+
+    [Header("Play phase thresholds (playClock seconds)")]
+    public float tutorialEnd = 5f;
+    public float basicRallyEnd = 19f;
+    public float advancedEnd = 31f;
+    public float specialBallsEnd = 39f;
 
     [Header("Ready pose start")]
     public float readyHoldDuration = 1.5f;
@@ -55,15 +81,25 @@ public class GameManager : MonoBehaviour
     [Header("State (read-only)")]
     public State state = State.AttractReady;
     public int score = 0, saves = 0, misses = 0, combo = 0, maxCombo = 0;
-    public float timeRemaining = 60f;
+    public float timeRemaining = 49f;
+    [Tooltip("Elapsed play time inside Playing state (0 -> roundDuration). Drives difficulty phases.")]
+    public float playClock = 0f;
+    [Tooltip("Remaining countdown seconds during Countdown state (3..0).")]
+    public float countdownRemaining = 0f;
     public string currentPlayerName = "AAAA";
     public float readyHoldProgress01 { get; private set; }
     public float readyHoldTime { get; private set; }
     public bool isReadyPoseActive { get; private set; }
     public bool isUsingDebugReadySimulation { get; private set; }
 
+    // Result-screen restart (hands-up) read-only state for HUD.
+    public float resultRestartProgress01 { get; private set; }
+    public bool isResultRestartArmed { get; private set; }
+
     float _stateTimer;
     float _calibrationStartedAt;
+    float _resultStartedAt;
+    float _resultRestartHoldTime;
 
     public UnityEvent onRoundStart = new UnityEvent();
     public UnityEvent onRoundEnd = new UnityEvent();
@@ -91,8 +127,17 @@ public class GameManager : MonoBehaviour
             case State.Calibrating:
                 UpdateCalibration();
                 break;
+            case State.Countdown:
+                countdownRemaining -= Time.deltaTime;
+                if (countdownRemaining <= 0f)
+                {
+                    countdownRemaining = 0f;
+                    EnterPlayingState();
+                }
+                break;
             case State.Playing:
                 timeRemaining -= Time.deltaTime;
+                playClock += Time.deltaTime;
                 if (timeRemaining <= 0f)
                 {
                     timeRemaining = 0f;
@@ -117,11 +162,7 @@ public class GameManager : MonoBehaviour
                 }
                 break;
             case State.ResultShow:
-                if (resultShowDuration > 0f)
-                {
-                    _stateTimer -= Time.deltaTime;
-                    if (_stateTimer <= 0f) ReturnToAttractReady();
-                }
+                UpdateResultRestart();
                 break;
         }
 
@@ -142,10 +183,12 @@ public class GameManager : MonoBehaviour
     public void StartRound()
     {
         ResetReadyPoseState();
+        ResetResultRestartState();
         score = saves = misses = combo = maxCombo = 0;
         currentPlayerName = defaultPlayerName;
         _stateTimer = 0f;
         timeRemaining = roundDuration;
+        playClock = 0f;
 
         var pose = PoseReceiver.Instance;
         bool shouldCalibrate = requireStartupCalibration && pose != null && pose.ShouldRunStartupCalibration();
@@ -157,7 +200,18 @@ public class GameManager : MonoBehaviour
             return;
         }
 
-        EnterPlayingState();
+        EnterCountdown();
+    }
+
+    void EnterCountdown()
+    {
+        countdownRemaining = Mathf.Max(0f, countdownDuration);
+        if (countdownRemaining <= 0f)
+        {
+            EnterPlayingState();
+            return;
+        }
+        state = State.Countdown;
     }
 
     void UpdateCalibration()
@@ -166,7 +220,7 @@ public class GameManager : MonoBehaviour
         if (pose == null)
         {
             if (allowRoundStartWhenCalibrationFails)
-                EnterPlayingState();
+                EnterCountdown();
             else
                 ReturnToAttractReady();
             return;
@@ -174,7 +228,7 @@ public class GameManager : MonoBehaviour
 
         if (pose.IsCalibrationComplete)
         {
-            EnterPlayingState();
+            EnterCountdown();
             return;
         }
 
@@ -185,7 +239,7 @@ public class GameManager : MonoBehaviour
                 Debug.LogWarning("[GameManager] Startup calibration timed out.");
 
             if (allowRoundStartWhenCalibrationFails)
-                EnterPlayingState();
+                EnterCountdown();
             else
                 ReturnToAttractReady();
         }
@@ -228,12 +282,27 @@ public class GameManager : MonoBehaviour
         return "-";
     }
 
+    public PlayPhase CurrentPhase()
+    {
+        float t = playClock;
+        if (t < tutorialEnd) return PlayPhase.Tutorial;
+        if (t < basicRallyEnd) return PlayPhase.BasicRally;
+        if (t < advancedEnd) return PlayPhase.Advanced;
+        if (t < specialBallsEnd) return PlayPhase.SpecialBalls;
+        return PlayPhase.FinalRush;
+    }
+
     public string DifficultyLabel()
     {
-        float e = roundDuration - timeRemaining;
-        if (e >= 40f) return "FRENZY!";
-        if (e >= 20f) return "HARD";
-        return "NORMAL";
+        switch (CurrentPhase())
+        {
+            case PlayPhase.Tutorial: return "TUTORIAL";
+            case PlayPhase.BasicRally: return "NORMAL";
+            case PlayPhase.Advanced: return "HARD";
+            case PlayPhase.SpecialBalls: return "SPECIAL!";
+            case PlayPhase.FinalRush: return "FINAL RUSH!";
+            default: return "NORMAL";
+        }
     }
 
     public bool ShouldEnterNameInput()
@@ -249,8 +318,11 @@ public class GameManager : MonoBehaviour
     public void ReturnToAttractReady()
     {
         ResetReadyPoseState();
+        ResetResultRestartState();
         _stateTimer = 0f;
         timeRemaining = roundDuration;
+        playClock = 0f;
+        countdownRemaining = 0f;
         state = State.AttractReady;
     }
 
@@ -312,6 +384,13 @@ public class GameManager : MonoBehaviour
         isUsingDebugReadySimulation = false;
     }
 
+    void ResetResultRestartState()
+    {
+        _resultRestartHoldTime = 0f;
+        resultRestartProgress01 = 0f;
+        isResultRestartArmed = false;
+    }
+
     void EnterScoreCheck()
     {
         state = State.ScoreCheck;
@@ -328,6 +407,50 @@ public class GameManager : MonoBehaviour
     {
         state = State.ResultShow;
         _stateTimer = Mathf.Max(0f, resultShowDuration);
+        _resultStartedAt = Time.time;
+        _resultRestartHoldTime = 0f;
+        resultRestartProgress01 = 0f;
+        isResultRestartArmed = false;
+    }
+
+    void UpdateResultRestart()
+    {
+        // Optional fixed-duration auto return (only if configured).
+        if (resultShowDuration > 0f)
+        {
+            _stateTimer -= Time.deltaTime;
+            if (_stateTimer <= 0f)
+            {
+                ReturnToAttractReady();
+                return;
+            }
+        }
+
+        if (!allowResultHandsUpRestart)
+            return;
+
+        // Don't let the player who just finished instantly retrigger; wait a short arm delay.
+        isResultRestartArmed = Time.time - _resultStartedAt >= Mathf.Max(0f, resultRestartArmDelay);
+        if (!isResultRestartArmed)
+        {
+            _resultRestartHoldTime = 0f;
+            resultRestartProgress01 = 0f;
+            return;
+        }
+
+        bool held = IsReadyPoseHeld();
+        isReadyPoseActive = held;
+        if (held)
+            _resultRestartHoldTime += Time.deltaTime;
+        else
+            _resultRestartHoldTime = 0f;
+
+        resultRestartProgress01 = readyHoldDuration > 0f
+            ? Mathf.Clamp01(_resultRestartHoldTime / readyHoldDuration)
+            : 0f;
+
+        if (readyHoldDuration <= 0f || _resultRestartHoldTime >= readyHoldDuration)
+            StartRound();
     }
 
     void EnsureMissZone()

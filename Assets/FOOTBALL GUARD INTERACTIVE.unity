@@ -151,6 +151,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2651c58be6175fc40a6ff7826ad61c21, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  autoConfigured: 1
   inputSource: 2
   bodySourceManager: {fileID: 0}
   port: 5005
@@ -159,7 +160,7 @@ MonoBehaviour:
   kinectBottomPadding: 0.2
   mirrorKinectHorizontal: 1
   swapKinectHands: 0
-  maxKinectStepPerFrame: 0.253
+  maxKinectStepPerFrame: 0.23
   enableStartupCalibration: 1
   useLedWallMountCalibrationBase: 1
   ledWallWidthMeters: 6
@@ -209,13 +210,13 @@ MonoBehaviour:
   leftElbow01: {x: 0.5915518, y: 0.8172788}
   rightElbow01: {x: 0.3501724, y: 0.7978118}
   hasElbows: 1
-  isVisible: 1
+  isVisible: 0
   lastPacketTime: 27.631035
-  calibrationState: 2
+  calibrationState: 1
   calibrationProgress01: 1
-  calibrationCollectedSamples: 1114
-  measuredPlayerDistanceMeters: 1.512428
-  measuredPlayerGroundDistanceMeters: 0.5083222
+  calibrationCollectedSamples: 0
+  measuredPlayerDistanceMeters: 0
+  measuredPlayerGroundDistanceMeters: 0
   isPlayerDistanceAcceptable: 0
   estimatedKinectDownTiltDegrees: 61.504364
   calibratedBodyCenterX: 0.39945078

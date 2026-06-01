@@ -53,8 +53,12 @@ public class PoseReceiverEditor : Editor
 
         var pr = (PoseReceiver)target;
 
-        // ── 2. PoseReceiver Apply section ──
+        // ── 2. Lock status banner ──
         EditorGUILayout.Space(8);
+        DrawLockBanner(pr);
+
+        // ── 3. PoseReceiver Apply section ──
+        EditorGUILayout.Space(4);
         EditorGUILayout.HelpBox(
             Application.isPlaying
                 ? "Editing runtime values. Click below to save them back to the scene when Play Mode stops."
@@ -70,6 +74,58 @@ public class PoseReceiverEditor : Editor
         // ── 3. HandFollow Live Tuning ──
         EditorGUILayout.Space(14);
         DrawHandFollowSection();
+    }
+
+    // ── PoseReceiver lock banner ─────────────────────────────────────────
+    void DrawLockBanner(PoseReceiver pr)
+    {
+        EnsureStyles();
+        bool locked = pr.autoConfigured;
+
+        if (locked)
+        {
+            // Green: values are safe
+            var style = new GUIStyle(EditorStyles.helpBox);
+            GUI.backgroundColor = new Color(0.2f, 0.8f, 0.3f, 0.25f);
+            EditorGUILayout.BeginVertical(style);
+            GUI.backgroundColor = Color.white;
+            EditorGUILayout.LabelField("🔒  VALUES LOCKED  (autoConfigured = true)", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(
+                "AutoBootstrap will NOT overwrite on Play.\n" +
+                "Calibration will NOT overwrite stabilization params (maxKinectStepPerFrame etc.).",
+                EditorStyles.wordWrappedMiniLabel);
+            if (GUILayout.Button("🔓  Unlock (let AutoBootstrap / Calibration re-apply defaults)", GUILayout.Height(24)))
+            {
+                Undo.RecordObject(pr, "Unlock PoseReceiver");
+                pr.autoConfigured = false;
+                EditorUtility.SetDirty(pr);
+                EditorSceneManager.MarkSceneDirty(pr.gameObject.scene);
+            }
+            EditorGUILayout.EndVertical();
+        }
+        else
+        {
+            // Yellow warning: values may be overwritten
+            var style = new GUIStyle(EditorStyles.helpBox);
+            GUI.backgroundColor = new Color(1f, 0.85f, 0.1f, 0.25f);
+            EditorGUILayout.BeginVertical(style);
+            GUI.backgroundColor = Color.white;
+            EditorGUILayout.LabelField("⚠️  NOT LOCKED  (autoConfigured = false)", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(
+                "AutoBootstrap WILL overwrite tuning on next Play.\n" +
+                "Calibration WILL overwrite maxKinectStepPerFrame / jitterDeadZone.\n" +
+                "Click Lock to preserve your current values.",
+                EditorStyles.wordWrappedMiniLabel);
+            if (GUILayout.Button("🔒  Lock Values Now (prevent AutoBootstrap + Calibration overwrite)", GUILayout.Height(28)))
+            {
+                Undo.RecordObject(pr, "Lock PoseReceiver Values");
+                pr.autoConfigured = true;
+                EditorUtility.SetDirty(pr);
+                EditorSceneManager.MarkSceneDirty(pr.gameObject.scene);
+                Debug.Log("[PoseReceiverEditor] PoseReceiver locked. Ctrl+S to save permanently.");
+            }
+            EditorGUILayout.EndVertical();
+        }
     }
 
     // ── HandFollow Live Tuning section ──────────────────────────────────

@@ -350,11 +350,18 @@ public class PoseReceiver : MonoBehaviour
             calibratedTopY = Mathf.Lerp(calibratedTopY, blendedVenueTopY, blend * 0.5f);
         }
 
-        if (autoTuneStabilizationFromCalibration)
+        // autoConfigured = true means the user has manually locked stabilization values;
+        // skip auto-tune so maxKinectStepPerFrame / jitterDeadZone are never overwritten.
+        if (autoTuneStabilizationFromCalibration && !autoConfigured)
         {
-            kinectJitterDeadZone = Mathf.Clamp(measuredKinectJitter * calibrationDeadZoneMultiplier, 0.002f, 0.08f);
-            maxKinectStepPerFrame = Mathf.Clamp(measuredKinectJitter * calibrationMaxStepMultiplier, 0.02f, 0.25f);
-            kinectTeleportDistance = Mathf.Clamp(measuredKinectJitter * calibrationTeleportMultiplier, maxKinectStepPerFrame, 0.45f);
+            kinectJitterDeadZone   = Mathf.Clamp(measuredKinectJitter * calibrationDeadZoneMultiplier,   0.002f, 0.08f);
+            maxKinectStepPerFrame  = Mathf.Clamp(measuredKinectJitter * calibrationMaxStepMultiplier,    0.02f,  0.25f);
+            kinectTeleportDistance = Mathf.Clamp(measuredKinectJitter * calibrationTeleportMultiplier,   maxKinectStepPerFrame, 0.45f);
+            Debug.Log($"[PoseReceiver] Calibration auto-tuned stabilization: step={maxKinectStepPerFrame:F4} deadZone={kinectJitterDeadZone:F4}");
+        }
+        else if (autoConfigured)
+        {
+            Debug.Log("[PoseReceiver] autoConfigured=true — stabilization values kept as manually set.");
         }
 
         if (enableAdaptiveReachCalibration)

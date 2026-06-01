@@ -28,6 +28,17 @@ public class PoseReceiver : MonoBehaviour
 
     public static PoseReceiver Instance { get; private set; }
 
+    [Header("Auto-config lock")]
+    [Tooltip(
+        "When TRUE:\n" +
+        "  • AutoBootstrap will NOT overwrite your tuning on Play.\n" +
+        "  • Kinect startup calibration will NOT overwrite stabilization values\n" +
+        "    (maxKinectStepPerFrame / kinectJitterDeadZone / kinectTeleportDistance).\n\n" +
+        "Set to TRUE by clicking 'Lock Values Now' in the Inspector, or by using\n" +
+        "'Apply PoseReceiver Play Mode Values' and stopping Play Mode.\n\n" +
+        "Untick to let AutoBootstrap / calibration re-apply built-in defaults.")]
+    public bool autoConfigured = false;
+
     [Header("Input source")]
     public PoseInputSource inputSource = PoseInputSource.Auto;
     [Tooltip("Optional explicit BodySourceManager reference. If empty, PoseReceiver auto-finds one in scene.")]

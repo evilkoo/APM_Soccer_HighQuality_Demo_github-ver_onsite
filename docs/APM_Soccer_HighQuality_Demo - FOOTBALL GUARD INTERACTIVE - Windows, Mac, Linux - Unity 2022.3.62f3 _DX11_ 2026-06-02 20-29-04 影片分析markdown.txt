@@ -1,0 +1,47 @@
+幫你睇咗條片，呢個係一個典型嘅 Kinect / 體感接球遊戲（APM Goal Keeper）。
+
+針對你截圖入面 AI (Coplay) 要求嘅「相對位置描述」同埋「物理判定」問題，我幫你寫好咗一份總結。你可以直接 Copy 下面呢段 Prompt 貼畀個
+AI：
+
+📋 請 Copy 以下內容貼畀 Coplay：
+
+我已經用其他 AI 工具分析咗遊戲影片，以下係針對你之前要求嘅「相對位置與碰撞判定」描述，請根據呢啲資訊去修改 Ball.cs 同
+GameManager.cs：
+
+1. 遊戲視覺與空間關係 (Space & Perspective)
+
+  - 手套位置： 兩隻手套係懸浮喺 3D 空間，位置喺龍門白線嘅「正前方」一段距離（有一個固定嘅 Z 軸深度）。手套主要喺 X-Y
+    平面移動，冇明顯嘅前後（Z軸）移動。
+  - 手套比例： 手套喺畫面上比例正常，舉高時可以掂到畫面最頂端（龍門楣），左右移動範圍亦覆蓋到龍門兩側。
+
+2. 碰撞與判定觀察 (Collision Observations)
+
+  - 擋球瞬間 (Save)： 當球被擋到時，球係喺「龍門前面」嘅半空（即係手套所在嘅 Z 軸平面）被彈開，而唔係喺龍門白線上。
+  - 疑似提早判定 (Early Save) / 空間錯覺： 因為遊戲係 2D 螢幕顯示 3D 深度，玩家好難準確判斷個波飛到邊個 Z
+    軸位置。有時候個波視覺上好似仲爭少少距離先到手套，但已經 Trigger 咗 Save。
+  - 球速與穿透風險： 影片中段個波飛過嚟嘅速度幾快，如果手套嘅 Collider 太薄（只係跟 Mesh 形狀），或者物理引擎更新唔切，好容易出現「穿球
+    (Tunneling)」問題。
+
+3. 遊戲流程 (Game Flow)
+
+  - 影片顯示流程：Calibrating -> 3,2,1 倒數 -> 教學/接第一球 -> 連續接球 (有 Combo 計算) -> 出現 Special
+    Balls -> 完結顯示 Score Check 同 MVP 畫面。
+
+💡 基於以上描述，我希望你（AI）喺修改代碼時注意以下幾點：
+
+1.  加厚手套判定區 (Z-axis Forgiveness)： 唔好只係用薄薄一塊 Collider。請建議或修改代碼，將手套嘅 Z 軸 Collider
+    延伸（例如變厚成 BoxCollider），等玩家就算提早咗少少揮手，或者個波飛得太快，都能夠順利判定為 Save。
+2.  防穿透處理 (Anti-Tunneling)： 確保 Ball.cs 裡面嘅 Rigidbody collision detection mode
+    係設定為 Continuous Dynamic，防止高速球穿過手套。
+3.  優化判定邏輯： 只要球進入咗手套嘅 X-Y 範圍，並且 Z 軸距離處於「合理區間」內，就計為 Save，唔好要求 Z 軸極度精準，以符合客人的 Game
+    Plan 同直覺體驗。
+
+請根據呢啲資訊，立刻開始修改 Ball.cs 同 GameManager.cs，謝謝。
+
+👨‍💻畀你嘅額外 Tech Notes (發散方向)：
+
+做呢類 Interactive Installation 經常會遇到「玩家覺得自己擋到，但系統話 Miss」嘅問題。除咗改 Code，你喺 Unity
+都可以做兩手準備：
+
+1.  加影 (Drop Shadow)： 確保個波落喺草地度有一個好 sharp 嘅直落陰影，玩家大腦會靠睇地下個影去判斷個波飛到邊個深度 (Z-axis)。
+2.  手套加粒子效果 / 拖尾 (Trail)： 增加視覺體積感，等玩家覺得自己對手「大隻啲」，就算判定區加厚咗，視覺上都唔會覺得突兀。

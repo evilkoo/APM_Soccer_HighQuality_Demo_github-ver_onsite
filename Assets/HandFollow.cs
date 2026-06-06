@@ -64,6 +64,20 @@ public class HandFollow : MonoBehaviour
     [Header("Two-hand separation")]
     [Range(0f, 0.5f)] public float spreadBoost = 0.0f;
 
+    [Header("Body-relative hand mapping")]
+    [Tooltip("Keep the two gloves at a natural body-relative spacing instead of always stretching to the full goal width.")]
+    public bool useBodyRelativeXMapping = true;
+    [Tooltip("How strongly the average hand centre shifts the on-screen glove pair left/right.")]
+    [Range(0f, 2f)] public float bodyCenterFollow = 1.0f;
+    [Tooltip("Ignore tiny left/right centre drift so relaxed standing feels stable.")]
+    [Range(0f, 0.2f)] public float bodyCenterDeadZone = 0.02f;
+    [Tooltip("Minimum half-span kept between the two gloves in normalized space.")]
+    [Range(0.05f, 0.4f)] public float minBodyHalfSpan01 = 0.12f;
+    [Tooltip("Maximum half-span allowed between the two gloves in normalized space.")]
+    [Range(0.1f, 0.5f)] public float maxBodyHalfSpan01 = 0.28f;
+    [Tooltip("Scale applied to the observed left/right hand spacing before clamping.")]
+    [Range(0.5f, 2f)] public float bodySeparationGain = 1.0f;
+
     [Header("Mirror")]
     [Tooltip("Flip horizontal axis — turn ON for webcam mirror view (move right hand right, on-screen hand moves right).")]
     public bool mirrorX = true;
@@ -86,8 +100,11 @@ public class HandFollow : MonoBehaviour
     [Tooltip("RECOMMENDED for new L/R hand models: keep the rotation you set in the scene. Skips mesh auto-orient entirely. Turn OFF only if using the old single-glove model that needed auto-detection.")]
     public bool preserveSceneRotation = true;
 
+    [Header("Debug & Testing")]
     [Tooltip("Use mouse as fallback when no pose detected.")]
     public bool fallbackToMouse = true;
+    [Tooltip("FORCE mouse control even if Kinect/Pose is detected. Useful for testing hit detection without standing up.")]
+    public bool forceMouseControl = false;
 
     // ── Runtime ──────────────────────────────────────────────────────
     Camera     _cam;
@@ -246,6 +263,36 @@ public class HandFollow : MonoBehaviour
             && float.IsFinite(value.z);
     }
 
+    Vector2 GetDisplayWristNorm(PoseReceiver receiver, Side targetSide)
+    {
+        bool usePlayerRight = (targetSide == Side.Right) ^ mirrorX;
+        Vector2 wrist = usePlayerRight ? receiver.rightWrist01 : receiver.leftWrist01;
+        if (mirrorX) wrist.x = 1f - wrist.x;
+        return wrist;
+    }
+
+    float ApplyBodyRelativeXMapping(float currentX, Vector2 leftDisplayNorm, Vector2 rightDisplayNorm)
+    {
+        float pairCenter = (leftDisplayNorm.x + rightDisplayNorm.x) * 0.5f;
+        float centerOffset = pairCenter - 0.5f;
+        float deadZone = Mathf.Max(0f, bodyCenterDeadZone);
+        if (Mathf.Abs(centerOffset) <= deadZone)
+            centerOffset = 0f;
+        else
+            centerOffset -= Mathf.Sign(centerOffset) * deadZone;
+
+        float observedHalfSpan = Mathf.Abs(rightDisplayNorm.x - leftDisplayNorm.x) * 0.5f;
+        float targetHalfSpan = Mathf.Clamp(
+            observedHalfSpan * Mathf.Max(0.01f, bodySeparationGain),
+            Mathf.Max(0.01f, minBodyHalfSpan01),
+            Mathf.Max(minBodyHalfSpan01, maxBodyHalfSpan01));
+
+        float spanDenominator = Mathf.Max(observedHalfSpan, 0.0001f);
+        float relative = Mathf.Clamp((currentX - pairCenter) / spanDenominator, -1.35f, 1.35f);
+        float mappedX = 0.5f + centerOffset * Mathf.Max(0f, bodyCenterFollow) + relative * targetHalfSpan;
+        return Mathf.Clamp01(mappedX);
+    }
+
     void MaintainWorldScale()
     {
         var parent = transform.parent;
@@ -317,25 +364,8 @@ public class HandFollow : MonoBehaviour
         Vector2 norm;
         bool havePose = false;
         var rx = PoseReceiver.Instance;
-        if (rx != null && rx.isVisible)
-        {
-            // Webcam view is mirrored: player's anatomical LEFT wrist appears on RIGHT of image.
-            // When mirrorX is ON, swap which wrist this hand follows so movement matches the user.
-            bool usePlayerRight = (side == Side.Right) ^ mirrorX;
-            norm = usePlayerRight ? rx.rightWrist01 : rx.leftWrist01;
-
-            // Flip x so moving physically right = on-screen hand moves right
-            if (mirrorX) norm.x = 1f - norm.x;
-
-            norm.x = Mathf.Clamp01(0.5f + (norm.x - 0.5f) * horizontalGain);
-            norm.y = Mathf.Clamp01(0.5f + (norm.y - 0.5f) * verticalGain);
-            if (spreadBoost > 0f)
-                norm.x = (side == Side.Left)
-                    ? Mathf.Clamp01(norm.x - spreadBoost)
-                    : Mathf.Clamp01(norm.x + spreadBoost);
-            havePose = true;
-        }
-        else if (fallbackToMouse)
+        
+        if (forceMouseControl || (fallbackToMouse && (rx == null || !rx.isVisible)))
         {
             norm = new Vector2(
                 Mathf.Clamp01(Input.mousePosition.x / Screen.width),
@@ -343,6 +373,32 @@ public class HandFollow : MonoBehaviour
             // Mouse fallback should match Game View direction directly.
             // Do not apply mirrorX here; mirrorX is for camera/video driven pose input.
             norm.y = 1f - norm.y;
+            havePose = true;
+        }
+        else if (rx != null && rx.isVisible)
+        {
+            Vector2 leftDisplayNorm = GetDisplayWristNorm(rx, Side.Left);
+            Vector2 rightDisplayNorm = GetDisplayWristNorm(rx, Side.Right);
+            norm = side == Side.Left ? leftDisplayNorm : rightDisplayNorm;
+
+            if (useBodyRelativeXMapping)
+            {
+                norm.x = ApplyBodyRelativeXMapping(norm.x, leftDisplayNorm, rightDisplayNorm);
+                // Important: once X has been remapped into a natural body-relative spacing,
+                // do NOT stretch it again with the legacy horizontalGain or the gloves will
+                // snap wide apart at Play start (for example the default 0.3 / 0.7 seed pose).
+                norm.x = Mathf.Clamp01(norm.x);
+            }
+            else
+            {
+                norm.x = Mathf.Clamp01(0.5f + (norm.x - 0.5f) * horizontalGain);
+            }
+
+            norm.y = Mathf.Clamp01(0.5f + (norm.y - 0.5f) * verticalGain);
+            if (spreadBoost > 0f)
+                norm.x = (side == Side.Left)
+                    ? Mathf.Clamp01(norm.x - spreadBoost)
+                    : Mathf.Clamp01(norm.x + spreadBoost);
             havePose = true;
         }
         else return;

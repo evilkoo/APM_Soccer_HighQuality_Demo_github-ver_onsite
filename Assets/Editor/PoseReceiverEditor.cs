@@ -222,6 +222,7 @@ public class PoseReceiverEditor : Editor
         EditorGUILayout.LabelField("── Options ──", EditorStyles.miniLabel);
         DrawProp(so, "mirrorX",         "Mirror X");
         DrawProp(so, "fallbackToMouse", "Fallback To Mouse");
+        DrawProp(so, "forceMouseControl", "Force Mouse Control (Debug)");
 
         EditorGUILayout.EndVertical();
 

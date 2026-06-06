@@ -122,6 +122,12 @@ public class PoseReceiver : MonoBehaviour
     [Range(0.1f, 1f)] public float adaptiveReachMinHeight = 0.55f;
     [Tooltip("How quickly runtime reach bounds expand toward newly observed extremes.")]
     [Range(0.01f, 1f)] public float adaptiveReachExpansionLerp = 0.35f;
+    [Header("Adaptive reach — no-calibration seed")]
+    [Tooltip("Initial conservative reach window used when running WITHOUT startup calibration. " +
+             "Assumes a small player (short arms) so gloves start near centre, then expands as the player reaches out. " +
+             "X: how far left/right the seed window covers (normalized). Y: how far up/down.")]
+    [Range(0.2f, 0.9f)] public float seedReachWidth = 0.5f;
+    [Range(0.2f, 0.95f)] public float seedReachHeight = 0.65f;
 
     [Header("Kinect live calibration")]
     [Tooltip("Allow runtime hotkeys for quickly calibrating Kinect mirror/swap behaviour in Play Mode.")]
@@ -219,6 +225,7 @@ public class PoseReceiver : MonoBehaviour
     float _runtimeReachMaxX = 1f;
     float _runtimeReachMinY = 0f;
     float _runtimeReachMaxY = 1f;
+    bool _adaptiveReachSeeded = false;
 
     public bool IsCalibrationRunning => calibrationState == StartupCalibrationState.Sampling;
     public bool IsCalibrationComplete => calibrationState == StartupCalibrationState.Complete;
@@ -662,8 +669,15 @@ public class PoseReceiver : MonoBehaviour
         Vector2 leftElbowNorm = ToNormalizedKinectPoint(elbowLeft.Position.X, elbowLeft.Position.Y, centerX, halfWidth, topY, bottomY);
         Vector2 rightElbowNorm = ToNormalizedKinectPoint(elbowRight.Position.X, elbowRight.Position.Y, centerX, halfWidth, topY, bottomY);
 
-        if (enableAdaptiveReachCalibration && IsCalibrationComplete)
+        // Adaptive reach now works WITHOUT startup calibration.
+        // First Kinect frame seeds a conservative reach window so hands-down does
+        // not push gloves to the goal edges; the window then expands as the player
+        // reaches out (auto-fits big adults and small kids without a calibration pass).
+        if (enableAdaptiveReachCalibration)
         {
+            if (!_adaptiveReachSeeded && !IsCalibrationComplete)
+                SeedConservativeAdaptiveReach();
+
             UpdateRuntimeAdaptiveReach(leftWristNorm, rightWristNorm);
             leftWristNorm = RemapAdaptiveReach(leftWristNorm);
             rightWristNorm = RemapAdaptiveReach(rightWristNorm);
@@ -883,6 +897,31 @@ public class PoseReceiver : MonoBehaviour
         _runtimeReachMaxX = calibratedReachMaxX;
         _runtimeReachMinY = calibratedReachMinY;
         _runtimeReachMaxY = calibratedReachMaxY;
+    }
+
+    // Seed a conservative reach window for the no-calibration path.
+    // Centered horizontally, biased toward the lower-middle vertically (where a
+    // relaxed player's hands rest), so hands-down keeps gloves near centre.
+    void SeedConservativeAdaptiveReach()
+    {
+        float halfW = Mathf.Clamp01(seedReachWidth) * 0.5f;
+        float halfH = Mathf.Clamp01(seedReachHeight) * 0.5f;
+
+        _runtimeReachMinX = Mathf.Clamp01(0.5f - halfW);
+        _runtimeReachMaxX = Mathf.Clamp01(0.5f + halfW);
+        // Bias vertical centre slightly upward (0.45) since wrists usually sit
+        // a bit above body centre when blocking.
+        _runtimeReachMinY = Mathf.Clamp01(0.45f - halfH);
+        _runtimeReachMaxY = Mathf.Clamp01(0.45f + halfH);
+
+        // Also seed the calibrated baseline so ResetRuntimeAdaptiveReach keeps it.
+        calibratedReachMinX = _runtimeReachMinX;
+        calibratedReachMaxX = _runtimeReachMaxX;
+        calibratedReachMinY = _runtimeReachMinY;
+        calibratedReachMaxY = _runtimeReachMaxY;
+
+        _adaptiveReachSeeded = true;
+        Debug.Log($"[PoseReceiver] Adaptive reach seeded (no-calibration): X=({_runtimeReachMinX:F2},{_runtimeReachMaxX:F2}) Y=({_runtimeReachMinY:F2},{_runtimeReachMaxY:F2})");
     }
 
     void UpdateRuntimeAdaptiveReach(Vector2 leftWrist, Vector2 rightWrist)

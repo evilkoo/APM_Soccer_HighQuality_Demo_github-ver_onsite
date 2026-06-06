@@ -13,10 +13,13 @@ public static class AutoBootstrap
     const float LedWallWidthMeters          = 6.0f;
     const float LedWallHeightMeters         = 3.5f;
     const float LedWallAspect               = 2307f / 1346f;
-    const float HandHorizontalGain          = 3.2f;
-    const float HandVerticalGain            = 1.25f;
-    const float HandHorizontalReachScale    = 1.35f;
-    const float HandVerticalReachScale      = 1.30f;
+    // Lower horizontal gain: adaptive reach already remaps the player's wrist range
+    // to the full play area, so a large extra gain here would push gloves to the
+    // goal edges when hands are down. 1.0 = trust the adaptive mapping.
+    const float HandHorizontalGain          = 1.0f;
+    const float HandVerticalGain            = 1.0f;
+    const float HandHorizontalReachScale    = 1.1f;
+    const float HandVerticalReachScale      = 1.1f;
     const float HandGoalFrontOffset         = -10.26f;
     const float HandColliderRadius          = 0.45f;
     const float PlayerUseDistanceMinMeters  = 1.8f;
@@ -61,7 +64,9 @@ public static class AutoBootstrap
         if (gameManager == null)
             return;
 
-        gameManager.requireStartupCalibration         = true;
+        // Fixed installation: skip startup calibration entirely.
+        // Calibration was causing worse results than no calibration on a fixed venue.
+        gameManager.requireStartupCalibration         = false;
         gameManager.calibrationTimeout                = Mathf.Max(gameManager.calibrationTimeout, 6f);
         gameManager.allowRoundStartWhenCalibrationFails = true;
 
@@ -91,7 +96,11 @@ public static class AutoBootstrap
             if (poseReceiver.smoothing > 0.5f)
                 poseReceiver.smoothing = 0.5f;
 
-            poseReceiver.enableStartupCalibration       = true;
+            // Fixed installation: calibration is OFF by default.
+            // The venue is fixed — Kinect position, wall, player zone never change.
+            // Turn ON enableStartupCalibration only if you want auto-calibration.
+            poseReceiver.enableStartupCalibration       = false;
+            poseReceiver.autoTuneStabilizationFromCalibration = false;
             poseReceiver.useLedWallMountCalibrationBase = true;
             poseReceiver.ledWallWidthMeters             = LedWallWidthMeters;
             poseReceiver.ledWallHeightMeters            = LedWallHeightMeters;
@@ -101,6 +110,16 @@ public static class AutoBootstrap
             poseReceiver.targetPlayerDistanceMeters     = TargetPlayerDistanceMeters;
             poseReceiver.autoEstimateDownTilt           = true;
             poseReceiver.venueBaseBlend                 = VenueBaseBlend;
+            // Responsive defaults: low smoothing, generous step for fast arm movement.
+            poseReceiver.smoothing                      = 0.2f;
+            poseReceiver.maxKinectStepPerFrame          = 0.18f;
+            poseReceiver.kinectJitterDeadZone           = 0.01f;
+
+            // Adaptive reach replaces startup calibration: auto-fits big/small players.
+            poseReceiver.enableAdaptiveReachCalibration = true;
+            poseReceiver.adaptiveReachLiveExpansion     = true;
+            poseReceiver.seedReachWidth                 = 0.5f;
+            poseReceiver.seedReachHeight                = 0.65f;
 
             poseReceiver.autoConfigured = true;
             Debug.Log("[AutoBootstrap] PoseReceiver first-time default tuning applied (autoConfigured=true).");

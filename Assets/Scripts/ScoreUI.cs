@@ -8,6 +8,18 @@ using UnityEngine;
 /// </summary>
 public class ScoreUI : MonoBehaviour
 {
+    [Header("Font")]
+    public Font displayFont;
+
+    [Header("Agency Art Layers")]
+    public Texture2D agencyLogo;
+    public Texture2D agencyStartTitle;
+    public Texture2D agencyCountdownBadge;
+    public Texture2D agencyResultTrophy;
+    public Texture2D agencyWinnerBadge;
+    public Texture2D agencyConfetti;
+    [Range(0f, 1f)] public float agencyOverlayAlpha = 1f;
+
     public Color accentGold = new Color(1f, 0.82f, 0.25f);
     public Color accentGreen = new Color(0.2f, 0.85f, 0.4f);
     public Color accentRed = new Color(0.95f, 0.2f, 0.2f);
@@ -53,9 +65,11 @@ public class ScoreUI : MonoBehaviour
         _chipValue = Style(42, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
     }
 
-    static GUIStyle Style(int size, FontStyle fs, TextAnchor anchor, Color col)
+    GUIStyle Style(int size, FontStyle fs, TextAnchor anchor, Color col)
     {
         var s = new GUIStyle(GUI.skin.label) { fontSize = size, fontStyle = fs, alignment = anchor };
+        if (displayFont != null)
+            s.font = displayFont;
         s.normal.textColor = col;
         return s;
     }
@@ -172,6 +186,8 @@ public class ScoreUI : MonoBehaviour
     void DrawAttractReadyOverlay(GameManager gm)
     {
         float W = Screen.width, H = Screen.height;
+        DrawAgencyFullScreen(agencyLogo, 0f, 0f, W, H, ScaleMode.ScaleAndCrop, 0.9f, 0.16f);
+        DrawAgencyCentered(agencyStartTitle, W * 0.5f, H * 0.44f, W * 0.56f, H * 0.24f, 1f);
         GUI.Label(new Rect(0, H * 0.24f, W, 220), "APM 守龍門\nAPM GOAL KEEPER", _big);
         GUI.Label(new Rect(0, H * 0.46f, W, 60), "雙手舉起並維持 1.5 秒開始", _med);
         GUI.Label(new Rect(0, H * 0.52f, W, 40), "Raise both hands and hold to start", _small);
@@ -202,6 +218,7 @@ public class ScoreUI : MonoBehaviour
     void DrawCountdownOverlay(GameManager gm)
     {
         float W = Screen.width, H = Screen.height;
+        DrawAgencyCentered(agencyCountdownBadge, W * 0.5f, H * 0.48f, W * 0.28f, H * 0.5f, 1f);
         int n = Mathf.CeilToInt(Mathf.Max(0f, gm.countdownRemaining));
         string label = n > 0 ? n.ToString() : "GO!";
         Color c = n > 0 ? accentGold : accentGreen;
@@ -285,18 +302,28 @@ public class ScoreUI : MonoBehaviour
     void DrawEndCard(GameManager gm)
     {
         float W = Screen.width, H = Screen.height;
+        DrawAgencyFullScreen(agencyConfetti, 0f, 0f, W, H, ScaleMode.ScaleAndCrop, 0.9f, 0.22f);
         float cW = W * 0.62f, cH = H * 0.68f;
         float cX = (W - cW) * 0.5f, cY = (H - cH) * 0.5f;
         GUI.DrawTexture(new Rect(cX, cY, cW, cH), _bgTex);
 
         float y = cY + 20;
+        DrawAgencyCentered(agencyResultTrophy, W * 0.5f, H * 0.48f, W * 0.24f, H * 0.34f, 1f);
+        DrawAgencyCentered(agencyWinnerBadge, W * 0.5f, H * 0.22f, W * 0.34f, H * 0.13f, 1f);
         GUI.Label(new Rect(cX, y, cW, 50), "FULL TIME", _med); y += 50;
         GUI.Label(new Rect(cX, y, cW, 200), gm.Grade(), _huge); y += 180;
         GUI.Label(new Rect(cX, y, cW, 50), $"總分 Score: {gm.score}", _big); y += 50;
         GUI.Label(new Rect(cX, y, cW, 40),
             $"擋到 {gm.saves}  |  漏波 {gm.misses}  |  最長 Combo ×{gm.maxCombo}", _med); y += 50;
-        GUI.Label(new Rect(cX, y, cW, 34),
-            $"玩家 Player: {gm.currentPlayerName}", _small); y += 40;
+        
+        // Placeholder for Ranking (Top 10 logic to be implemented)
+        GUI.Label(new Rect(cX, y, cW, 40),
+            $"本局排名 Ranking: #1 / Top 10", _med); y += 50;
+
+        // Show remaining time for the result screen
+        float remainingResultTime = Mathf.Max(0f, gm.resultShowDuration - (Time.time - gm._resultStartedAt));
+        GUI.Label(new Rect(cX, y, cW, 30),
+            $"拍照留念 Photo Time: {Mathf.CeilToInt(remainingResultTime)}s", _small); y += 40;
 
         if (gm.allowResultHandsUpRestart)
         {
@@ -327,5 +354,23 @@ public class ScoreUI : MonoBehaviour
             GUI.Label(new Rect(cX, y, cW, 34),
                 "按 SPACE 再玩  /  Press SPACE to play again", _small);
         }
+    }
+
+    void DrawAgencyCentered(Texture2D tex, float centerX, float centerY, float width, float height, float alpha = 1f)
+    {
+        if (tex == null) return;
+        var old = GUI.color;
+        GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha * agencyOverlayAlpha));
+        GUI.DrawTexture(new Rect(centerX - width * 0.5f, centerY - height * 0.5f, width, height), tex, ScaleMode.ScaleToFit, true);
+        GUI.color = old;
+    }
+
+    void DrawAgencyFullScreen(Texture2D tex, float x, float y, float width, float height, ScaleMode scaleMode, float alpha = 1f, float heightFactor = 1f)
+    {
+        if (tex == null) return;
+        var old = GUI.color;
+        GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha * agencyOverlayAlpha));
+        GUI.DrawTexture(new Rect(x, y, width, height * heightFactor), tex, scaleMode, true);
+        GUI.color = old;
     }
 }

@@ -1,26 +1,31 @@
+明白，最安全嘅做法就係將兩者合二為一。
+
+我已經將你提供嘅 GDD 內容、9 段式 66 秒流程，同埋我哋剛剛制定嘅 AI 避坑保命規則、美術/UI/流程 Checklist 完美整合。
+
+你可以直接 Copy 晒下面成個 Code Block，取代你原本嘅 smart-goal-keeper-gdd.md（或者喺 Project 最外層另存為
+GamePlan.md）：
+
 ---
-title: The Smart Goal Keeper — ONLY GLOVE VER GDD
+title: The Smart Goal Keeper — ONLY GLOVE VER GDD & GAMEPLAN
 date: 2026-06-01
-tags: [GDD, Interactive-Installation, Kinect, Unity, ONLY-GLOVE]
+tags: [GDD, Interactive-Installation, Kinect, Unity, ONLY-GLOVE, GamePlan]
 ---
 
-> ## 🔄 UPDATE LOG（最新在最上）
+# ⚠️ AI 核心開發與協作守則 (CLINE & COPLAY 必須嚴格遵守)
+
+> ### 1. 單一真相來源 (Single Source of Truth)
+> 本檔案是本專案的唯一設計標準與開發進度表。每次動工前，AI 必須完整閱讀本文件。
 >
-> ### 2026-06-01 — 依客戶「Game Flow Table」整合 9 段流程（ONLY GLOVE 為唯一標準）
+> ### 2. 絕對禁止功能回滾 (Anti-Rollback Rule)
+> 嚴禁為了修復編譯錯誤 (Compile Errors) 或 Bug，而將其他 AI 寫好且登記在日誌中的新功能（例如：Adapter, Calibration 等）整個刪除、註解或退回舊版本。
 >
-> 本次更新將客戶提供的 9 段（66 秒）流程表正式定為遊戲節奏標準。**本專案只做 ONLY GLOVE VER**：
-> 畫面只渲染 3D 守門手套（不渲染玩家全身、不做綠幕/混合實境），玩家用身體/手部動作驅動手套擋球。
-> 其他變體（全身渲染、AR camera passthrough、綠幕合成）一律不在本版本範圍內。
+> ### 3. 修復高於剷除 (Fix, Do Not Delete)
+> 如果發現新加入的代碼報錯，你的任務是「修復它並保持相容」，而不是直接「消滅」該功能。
 >
-> 主要改動：
-> 1. 狀態機新增 `Calibrating`（校準確認）與 `Countdown`（3-2-1 開場倒數）兩個前置狀態。
-> 2. `Playing`（49 秒遊玩窗，對應流程表 11–60s）內部切成 5 個難度階段：
->    `Tutorial → BasicRally → Advanced → SpecialBalls → FinalRush`。
-> 3. 整體一輪節奏由「單一 60 秒倒數」改為「66 秒、9 段體驗」（含待機、校準、倒數、結算慶祝）。
-> 4. 難度由 `playClock`（遊玩內部時鐘 0→49s）驅動，而非直接用倒數計時。
-> 5. 結算畫面 `ResultShow` 加入角色慶祝動畫 + 評級（Rating）顯示。
->
-> ⚠️ 文件修復備註：本檔先前損毀（只殘留第 5 節並夾雜 merge 衝突標記），本次已重建為完整版本。
+> ### 4. 變更登記制 (Mandatory Logging)
+> 任何 AI 修改代碼、修復 Bug、完成 UI 或美術調整後，**【必須】**：
+> 1. 更新本文件第 8 節的 **[開發進度清單]** 狀態（將 `[ ]` 改為 `[x]`）。
+> 2. 在本文件最底部的 **[10. 變更日誌]** 區塊最上方，用一句話記錄修改內容與原因。
 
 ---
 
@@ -42,11 +47,69 @@ tags: [GDD, Interactive-Installation, Kinect, Unity, ONLY-GLOVE]
 - **HUD**：頂部計時、分數 / 成功接球數、Combo；中央狀態提示（READY / 倒數 / FINAL 10 SECONDS）。
 - **特效**：擋球時的同心圓波紋 (Block FX)、金球特別球的誇張光效、結算的角色慶祝跳躍。
 
+### 2.1 Agency Art Integration（客戶 AI 美術整合規格）
+
+- **主設計檔**：`Assets/agenecy desgin/game graphic_v3_apm.ai`
+- **Unity 匯出素材路徑**：`Assets/agenecy desgin/AgencyArtExported/`
+- **LED / Canvas 基準比例**：現場 LED 為 `6m x 3.5m = 12:7`，Unity 介面與美術輸出一律以 `2400 x 1400` 為主，不再以 16:9 作基準。
+- **Full layout 背景圖**：
+  - `agency_01_start_2400x1400.png`
+  - `agency_02_countdown_2400x1400.png`
+  - `agency_03_gameplay_2400x1400.png`
+  - `agency_04_result_2400x1400.png`
+- **透明 layer / 前景素材**：
+  - `Layers/agency_logo_apm.png`
+  - `Layers/agency_game_start_title.png`
+  - `Layers/agency_countdown_badge.png`
+  - `Layers/agency_goal_frame_2400x1400.png`
+  - `Layers/agency_side_characters_2400x1400.png`
+  - `Layers/agency_side_footballplayground.2400x1400.png`
+  - `Layers/agency_result_trophy.png`
+  - `Layers/agency_result_winner_badge.png`
+  - `Layers/agency_confetti_2400x1400.png.png`（檔名有重複副檔名，Unity 整合時先忽略或後續清理）
+- **Fake 3D Stadium 分層素材**：`Assets/agenecy desgin/AgencyArtExported/Layers/football background layer/`
+  - `skybackground.png`
+  - `clould11400.png`
+  - `clould21400.png`
+  - `Bleachers .png`
+  - `Bleacherwall.png`
+  - `glass1400.png`
+- **Fake 3D 整合策略**：Gameplay 不再把完整 artboard 以前景 overlay 方式壓住 3D 手套，而是把球場背景拆成 world-space 2.5D 場景。核心原則為：
+  - `Sky` 放最遠層，預設 `Z = 40`
+  - `Bleachers` 放中後層，預設 `Z = 25`
+  - `Grass` 放前層，預設 `Z = 10`
+  - 所有背景 layer 保持面向主鏡頭，依深度自動放大以填滿畫面，形成 fake 3D 景深錯覺
+  - 3D 手套、足球、BallSpawner 保持在背景 layer 前方，避免被 artboard 遮擋
+  - `agency_goal_frame_2400x1400.png`、`agency_side_characters_2400x1400.png`、`agency_side_footballplayground.2400x1400.png` 只作透明前景 / 中景裝飾，不可再用整張不透明圖蓋住守門區中央
+- **字體規格**：客戶指定字體為 `Assets/agenecy desgin/game graphic_v3_Folder/game graphic_v3_Folder/Fonts/good timing bd.otf`（Good Timing）。後續正式 UI 的英文、數字、倒數、分數、Result title 一律優先使用此字體；中文若字型缺字，保留 fallback font。
+- **整合策略**：短期先以 `AgencyArtFlowUI` 控制各狀態 panel 顯示，保留現有 `ScoreUI` 作實用 HUD / debug 資訊；等流程走順之後，再逐步把 HUD 轉成正式 Canvas 版 Agency UI。
+
+### 2.2 Agency UI Layer FX / Importer 規格
+
+| PNG | 套入位置 | 出現狀態 | 建議效果 |
+|---|---|---|---|
+| `agency_game_start_title.png` | StartPanel 中央 | AttractReady | 彈入、overshoot、呼吸發光 |
+| `agency_logo_apm.png` | Start / Result 上方或角落 | AttractReady / ResultShow | fade in、低幅度 breathing |
+| `agency_countdown_badge.png` | CountdownPanel 中央 | Countdown | 每秒 pop scale、pulse glow |
+| `agency_goal_frame_2400x1400.png` | Gameplay 透明 overlay / 或 world-space frame | Playing | 入場 quick flash，之後低透明 shimmer |
+| `agency_side_characters_2400x1400.png` | Gameplay 左右側 | Playing | 左右/上下輕微 float，避開中央手套區 |
+| `agency_side_footballplayground.2400x1400.png` | Gameplay 中後景裝飾 | Playing | fade in，低速 parallax / float |
+| `agency_result_trophy.png` | ResultPanel 中央 | ResultShow | pop in、bounce、閃亮 |
+| `agency_result_winner_badge.png` | ResultPanel 標題/分數附近 | ResultShow | pop in、pulse glow |
+| `agency_confetti_2400x1400.png.png` | ResultPanel 全屏透明 overlay | ResultShow | fade in、輕微漂移/旋轉 |
+
+- **Texture Importer（UI-friendly）**：
+  - UI / transparent layers 預設關閉 mipmap，保留 alpha transparency，避免縮圖時邊緣髒掉。
+  - 給 `Canvas Image` / `SpriteRenderer` 使用的 PNG，`Texture Type` 優先設為 `Sprite (2D and UI)`。
+  - 給 `RawImage` 使用的 PNG 可保留 `Default`，但必須確認 alpha 正常、無黑邊。
+  - 如透明邊緣出現黑邊 / 壓縮糊化，需開啟 `Alpha Is Transparency`，並視情況降低 compression 或提高 max texture size。
+  - `football background layer` 的 Fake 3D 背景素材優先用 Sprite import，方便直接拖入 `Fake3DStadiumBuilder.cs`。
+
 ## 3. 核心機制 (Core Mechanics)
 
 ### 3.1 手套控制（ONLY GLOVE 輸入映射）
 
-- 透過 `HandFollow.cs` 讀取 `PoseReceiver` 的正規化手腕座標，映射到龍門空間。
+- 透過 `@HandFollow.cs` 讀取 `@PoseReceiver.cs` 的正規化手腕座標，映射到龍門空間。
 - 支援水平/垂直增益、平滑、鏡像模式、手腕翻轉，使手套在龍門範圍內自然移動。
 - 左右手套分別對應玩家左右手。
 
@@ -67,15 +130,23 @@ tags: [GDD, Interactive-Installation, Kinect, Unity, ONLY-GLOVE]
 
 | Part | 時間 | 段落名稱 | 畫面內容 | 玩家互動 / sensor |
 |------|------|----------|----------|------------------|
-| 1 | 0–5s | 待機吸睛 / 入位提示 | 卡通球場背景、龍門置中、角色向玩家招手，顯示「站到守門位置」 | 偵測玩家進入指定範圍，準備開始 |
-| 2 | 5–8s | 校準確認 | 發光站位框亮起，角色做守門預備姿勢，提示玩家張開雙手 | sensor 確認玩家已站好位置 |
-| 3 | 8–11s | 倒數開始 | 畫面中央出現 3、2、1，配合球場燈光閃動 | 玩家保持準備姿勢 |
-| 4 | 11–16s | 教學示範球 | 第一球慢速由正中飛來，讓玩家即時明白玩法 | 玩家舉手/用身體碰到球，完成第一次接球 |
-| 5 | 16–30s | 基本守門回合 | 球從左、中、右飛來，速度中等，建立節奏 | 玩家左右移動、舉手擋波 |
-| 6 | 30–42s | 進階變化球 | 加入高球、低球、斜線球，難度稍升 | 玩家更大幅度移動、蹲低或伸高接球 |
-| 7 | 42–50s | 特別球回合 | 出現金色加分球 / 特別球，畫面效果更誇張 | 玩家命中特別球可加分，增加驚喜感 |
-| 8 | 50–60s | 最後 10 秒高潮 | 畫面出現「Final 10 Seconds!」，多方向快速來球 | 玩家高頻撲救，形成最精彩體感畫面 |
-| 9 | 60–66s | 結算畫面 | 顯示總分、成功接球數、評級，角色跳出來慶祝 | 遊戲已完結，玩家可停留看結果 |
+| 1 | 0–5s | 待機吸睛 / 入位提示 | 使用 `agency_01_start_2400x1400.png`，可疊 `agency_game_start_title.png` / `agency_logo_apm.png` | 偵測玩家進入指定範圍，準備開始 |
+| 2 | 5–8s | 校準確認 | 沿用 Start 視覺基底，加入站位 / calibration 提示 | sensor 確認玩家已站好位置 |
+| 3 | 8–11s | 倒數開始 | 使用 `agency_02_countdown_2400x1400.png`，中央疊 `agency_countdown_badge.png` 做 3-2-1 倒數 | 玩家保持準備姿勢 |
+| 4 | 11–16s | 教學示範球 | 切到 `agency_03_gameplay_2400x1400.png`，保留 gameplay 場景框架 | 玩家舉手/用身體碰到球，完成第一次接球 |
+| 5 | 16–30s | 基本守門回合 | 使用 `agency_03_gameplay_2400x1400.png`，可疊 `agency_goal_frame_2400x1400.png` / `agency_side_characters_2400x1400.png` | 玩家左右移動、舉手擋波 |
+| 6 | 30–42s | 進階變化球 | 同 gameplay layout，HUD / phase banner 依狀態加字 | 玩家更大幅度移動、蹲低或伸高接球 |
+| 7 | 42–50s | 特別球回合 | 同 gameplay layout，配合特別球特效加強視覺高潮 | 玩家命中特別球可加分，增加驚喜感 |
+| 8 | 50–60s | 最後 10 秒高潮 | 同 gameplay layout，上層顯示 FINAL 10 SECONDS 動態提示 | 玩家高頻撲救，形成最精彩體感畫面 |
+| 9 | 60–66s | 結算畫面 | 使用 `agency_04_result_2400x1400.png`，可疊 `agency_result_trophy.png` / `agency_result_winner_badge.png` / confetti | 遊戲已完結，玩家可停留看結果 |
+
+### 4.1 Gameplay 畫面層級原則（避免 UI 蓋住 3D 手套）
+
+- Gameplay 階段採用 `Background World Layers -> 3D Gameplay Objects -> Transparent UI Overlay` 三層結構。
+- `football background layer` 內的天空 / 看台 / 草地屬於 world-space 背景佈景板，不能再作 screen-space 滿版前景圖使用。
+- `agency_03_gameplay_2400x1400.png` 若保留，只可作設計參考或拆件來源，不應再直接 full overlay 壓在 3D gameplay 最前面。
+- 任何會覆蓋守門區中央實色區域的 PNG，都必須移到手套與足球的後方，或者拆成透明 layer 後才放前景。
+- countdown、result、logo、badge、confetti 這類資訊型素材才維持於最前景 UI overlay。
 
 ## 5. 遊戲狀態流程 (State Machine)
 
@@ -94,70 +165,125 @@ Playing（Part 4-8：11-60s，49 秒遊玩窗）
 ScoreCheck（Part 9 前段）
     ├─ 未進入 Top 10 → ResultShow
     └─ 進入 Top 10 → NameInput → ResultShow
-ResultShow（Part 9：60-66s 結算 + 角色慶祝，約 6 秒）
-    ↓ 展示完成 / Timeout
-AttractReady
+ResultShow（Part 9：60-66s 結算 + 角色慶祝，約 6 秒後自動 Reset 回 AttractReady）
 ```
 
-### 5.1 分段時鐘設計（取代單一 60 秒 round timer）
+5.1 分段時鐘設計（取代單一 60 秒 round timer）
 
-實作建議：`Playing` 狀態使用一個 `playClock`（從 0 累加到 49s，對應流程表 11-60s），由 `playClock` 決定目前難度階段與 spawn 參數，而不再用倒數 `timeRemaining` 直接驅動難度。各階段對應如下：
+Playing 狀態使用一個 playClock（從 0 累加到 49s，對應流程表 11-60s），由 playClock 決定目前難度階段與 spawn
+參數，而不再用倒數 timeRemaining 直接驅動難度。各階段對應如下：
 
-| 階段 | playClock | 流程表時間 | 球種 / 行為 |
-|------|-----------|-----------|-------------|
-| Tutorial | 0–5s | 11–16s | 教學示範球，慢速正中，單球 |
-| BasicRally | 5–19s | 16–30s | 左 / 中 / 右，中速，建立節奏 |
-| Advanced | 19–31s | 30–42s | 高球 / 低球 / 斜線變化球 |
-| SpecialBalls | 31–39s | 42–50s | 金球 / 特別球高峰，誇張特效 |
-| FinalRush | 39–49s | 50–60s | 「Final 10 Seconds」多方向快速來球 |
+| 階段           | playClock | 流程表時間  | 球種 / 行為                   |
+| ------------ | --------- | ------ | ------------------------- |
+| Tutorial     | 0–5s      | 11–16s | 教學示範球，慢速正中，單球             |
+| BasicRally   | 5–19s     | 16–30s | 左 / 中 / 右，中速，建立節奏         |
+| Advanced     | 19–31s    | 30–42s | 高球 / 低球 / 斜線變化球           |
+| SpecialBalls | 31–39s    | 42–50s | 金球 / 特別球高峰，誇張特效           |
+| FinalRush    | 39–49s    | 50–60s | 「Final 10 Seconds」多方向快速來球 |
 
-### 5.2 各狀態時長對照
+5.2 各狀態時長對照
 
-| 狀態 | 約略時長 | 對應 Part |
-|------|---------|-----------|
-| AttractReady | 待機（不限），偵測到玩家後 0–5s | 1 |
-| Calibrating | 約 3s（5–8s） | 2 |
-| Countdown | 約 3s（8–11s，3-2-1） | 3 |
-| Playing | 49s（11–60s，內含 5 階段） | 4–8 |
-| ScoreCheck → (NameInput) → ResultShow | 約 6s（60–66s） | 9 |
+| 狀態                                    | 約略時長                | 對應 Part |
+| ------------------------------------- | ------------------- | ------- |
+| AttractReady                          | 待機（不限），偵測到玩家後 0–5s  | 1       |
+| Calibrating                           | 約 3s（5–8s）          | 2       |
+| Countdown                             | 約 3s（8–11s，3-2-1）   | 3       |
+| Playing                               | 49s（11–60s，內含 5 階段） | 4–8     |
+| ScoreCheck → (NameInput) → ResultShow | 約 6s（60–66s）        | 9       |
 
-## 6. 結算與排行榜 (Result & Leaderboard)
+6. 結算與排行榜 (Result & Leaderboard)
 
-- `ScoreCheck`：判定本局分數是否進入 Top 10。
-- `NameInput`：若進榜，hover-to-click 四字母輸入（1.5s dwell），10 秒 timeout 後 fallback 為 `AAAA`。
-- `ResultShow`：顯示總分、成功接球數 (saves)、最佳 Combo、評級 (Rating)，角色跳出慶祝；展示約 6 秒後回 `AttractReady`。
+  - ScoreCheck：判定本局分數是否進入 Top 10。
+  - NameInput：若進榜，hover-to-click 四字母輸入（1.5s dwell），10 秒 timeout 後 fallback 為
+    AAAA。
+  - ResultShow：顯示總分、成功接球數 (saves)、最佳 Combo、評級 (Rating)，角色跳出慶祝；展示約 6 秒後回
+    AttractReady。
 
-## 7. 範圍界定 (Scope — ONLY GLOVE)
+7. 範圍界定 (Scope — ONLY GLOVE)
 
-**包含：**
+包含（必須完成）：
 
-- 3D 手套渲染與動作映射
-- 9 段 66 秒體驗流程
-- 接球 / 漏球 / 計分 / Combo
-- 校準、倒數、結算慶祝
-- Top 10 排行榜與留名
+  - 3D 手套渲染與動作映射、消除抖動。
+  - 9 段 66 秒體驗流程。
+  - 接球 / 漏球 / 計分 / Combo。
+  - 校準、倒數、結算慶祝、排行榜與留名。
 
-**不包含（本版本明確排除）：**
+不包含（明確排除）：
 
-- 玩家全身渲染 / 相機 passthrough
-- 綠幕合成（GreenScreen）
-- 非手套變體玩法
+  - 玩家全身渲染 / 相機 passthrough / 綠幕合成（GreenScreen）。
 
-## 8. 技術現況 (Implementation Status)
+8. 專案開發進度清單 (Art, UI, Flow Checklist)
 
-詳細進度與待辦見 `docs/only-glove-todo.md`。重點：
+以下為直到專案完工前的核心待辦清單，AI 進行開發時需對照此表：
 
-- 核心循環（attract → play → score → result → attract）原型已存在。
-- 手套跟隨、球生成、計分、HUD、基本 FX 已具備。
-- 待補：Kinect v2 正式輸入、校準/倒數狀態落地、5 階段難度時鐘、漏球專用平面、排行榜與留名。
+🛠️ 8.1 核心流程與程式 (Core Flow & Logic)
 
-## 9. 相關檔案 (File References)
+- [ ] 實作 5 階段難度時鐘 (playClock 0s -> 49s 驅動 BallShooter 參數變更)。
+- [ ] 完善 Calibrating 狀態：發光站位框亮起，等待 Sensor 判定。
+- [ ] 完善 Countdown 狀態：3-2-1 倒數動畫與球場燈光閃動。
+- [ ] 實作「漏球專用平面 (Z = -6)」的 Miss 判定。
+- [ ] 實作 Top 10 排行榜系統（本機 Save/Load）與 NameInput（10秒 Timeout 預設 AAAA）。
+- [x] 解決「雙手放低時，球在中間一生成即觸發判定得分」的 Instant Trigger Bug。
+- [x] 調整手套 X 映射：雙手自然放下時，畫面手套應保持接近身體左右距離，而非貼到龍門左右邊界。
 
-- `Assets/Scripts/GameManager.cs` — 狀態機、計分、ready/calibration 邏輯
-- `Assets/HandFollow.cs` — 手套跟隨
-- `Assets/Scripts/PoseReceiver.cs` — UDP pose 輸入（原型）
-- `Assets/BallShooter.cs` — 球生成與難度
-- `Assets/Scripts/Ball.cs` — 球-手套碰撞計分
-- `Assets/Scripts/ScoreUI.cs` — HUD
-- `Assets/Scripts/SaveFX.cs` — 擋球特效回饋
-- `pose_server.py` — 原型 pose 伺服器
+🎨 8.2 美術與特效 (Art & VFX)
+
+- [ ] 手套動態平滑：解決雙手靠近時的抖動 (Jitter) 與移動遲緩，加強跟隨速度。
+- [ ] Block FX：成功擋球時觸發同心圓波紋特效。
+- [ ] 金球特效：金色特別球專屬的誇張軌跡與爆炸光效。
+- [ ] 慶祝動畫：ResultShow 狀態下角色跳出慶祝的動畫觸發。
+
+📱 8.3 使用者介面 (UI / HUD)
+
+- [ ] 主 HUD：頂部倒數計時、分數、目前 Combo 數。
+- [ ] 提示 UI：中央 Ready、GO、FINAL 10 SECONDS 的動態文字。
+- [ ] 結算 UI：展示總分、Saves 數、Max Combo、Rating（評級）以及 Leaderboard。
+
+🖼️ 8.4 Agency 美術整合 (Agency Art Integration)
+
+- [x] 確認客戶匯出的 4 張 full layout 已進入 `Assets/agenecy desgin/AgencyArtExported/`。
+- [x] 確認倒數、開始、結果用前景素材已可供整合（包括更新後的 `agency_countdown_badge.png`）。
+- [x] 建立 `AgencyArtCanvas` / 狀態 panel 初版架構（Start / Countdown / Gameplay / Result / Fallback）。
+- [x] 實作 `AgencyArtFlowUI.cs` 初版，按 `GameManager.State` / `CurrentPhase()` 切換畫面。
+- [ ] 將 Countdown badge、Result trophy / winner badge、confetti 接到對應 panel。
+- [ ] 將 Gameplay 狀態由 full overlay 改為 Fake 3D Stadium world-space 背景層，避免 artboard 蓋住 3D 手套與足球。
+- [x] 建立 `Fake3DStadiumBuilder.cs`，用 `Sky / Bleachers / Grass` 自動生成 Z-depth 背景層。(已取消，改為人手搭建 Image Plane)
+- [ ] 為 `football background layer` 六張素材定義最終用途、Z 軸位置與透明前後景規則。
+- [ ] 套用客戶 `Good Timing` 字體到正式 UI 數字 / 英文標題，並定義中文字 fallback。
+- [ ] 建立 `AgencyArtLayerFX.cs`，集中處理 pop / pulse / shimmer / float / confetti drift 等效果。
+- [ ] 統一 Agency layer 的 Texture Importer 設定（mipmap / alpha / sprite type / compression）。
+- [ ] 規劃將現有 `ScoreUI` 由 debug HUD 過渡成正式 Agency HUD。
+
+9. 相關檔案 (File References)
+
+  - Assets/Scripts/GameManager.cs — 狀態機、計分、ready/calibration 邏輯
+  - Assets/HandFollow.cs — 手套跟隨與平滑度
+  - Assets/Scripts/PoseReceiver.cs — UDP pose 輸入（原型）
+  - Assets/BallShooter.cs — 球生成與難度分段
+  - Assets/Scripts/Ball.cs — 球-手套碰撞、得分與 Miss 平面判定
+  - Assets/Scripts/ScoreUI.cs — HUD 與結算 UI 顯示
+  - Assets/Scripts/AgencyArtFlowUI.cs — Agency full layout / panel 狀態切換
+  - Assets/Scripts/Fake3DStadiumBuilder.cs — Fake 3D Stadium 背景分層生成器（待建立）
+  - Assets/Editor/SetupAgencyArtScene.cs — 初版 Agency Canvas / panel 自動建立工具
+  - Assets/Scripts/SaveFX.cs — 擋球特效回饋
+  - pose_server.py — 原型 pose 伺服器
+
+10. 變更日誌 (Changelog)
+
+  - [2026-06-06] — 移除 `Fake3DStadiumBuilder.cs` 及相關物件，改由人手搭建背景 Image Plane，解決 Collider 阻擋球及 SendMessage 警告問題。
+
+  - [2026-06-06] — Agency layer FX + importer spec
+      - 補入 Agency 各張透明 PNG 的出現位置、動態效果規格，以及 Texture Importer 的 UI-friendly 標準，作為後續實作 `AgencyArtLayerFX.cs` 與素材整理依據。
+
+  - [2026-06-06] — Fake 3D stadium planning + font spec
+      - 補入 `football background layer` 六張分層素材、Gameplay 背景改為 world-space fake 3D 的整合原則，並記錄 `Good Timing` 客戶字體將用於正式 UI 數字與英文標題。
+
+  - [2026-06-06] — Agency art integration spec + flow hookup
+      - 加入 Agency AI 美術整合規格，正式指定 `2400 x 1400` / `12:7` LED 基準、4 張 full layout 與前景 layers 的用途，並新增 `AgencyArtFlowUI.cs` 作為狀態切換腳本接入點。
+
+  - [2026-06-03] — Hand mapping + anti-instant-trigger fix
+      - HandFollow 改為 body-relative X mapping，避免雙手自然放下時手套被拉到龍門左右邊界；Ball 改用畫面上實際手套位置做 visual hit，並加入 save arming（最短生成時間 / 最短飛行距離）避免中路出球即時誤判得分。
+
+  - [2026-06-01] — Master Integration
+      - 整合客戶 9 段 66 秒流程、ONLY GLOVE 規格，並寫入 AI 協作守則、美術/UI/流程
+        Checklist，正式作為專案唯一真相文件。

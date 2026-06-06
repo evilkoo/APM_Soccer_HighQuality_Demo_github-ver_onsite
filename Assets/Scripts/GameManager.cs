@@ -32,7 +32,7 @@ public class GameManager : MonoBehaviour
     public float countdownDuration = 3f;
     public float scoreCheckDuration = 1.5f;
     public bool forceNameInput = false;
-    public float resultShowDuration = 0f;
+    public float resultShowDuration = 10f;
 
     [Header("Result restart (hands-up to play again / next player)")]
     [Tooltip("Let the next player restart from the result screen by raising both hands and holding.")]
@@ -98,7 +98,7 @@ public class GameManager : MonoBehaviour
 
     float _stateTimer;
     float _calibrationStartedAt;
-    float _resultStartedAt;
+    public float _resultStartedAt { get; private set; }
     float _resultRestartHoldTime;
 
     public UnityEvent onRoundStart = new UnityEvent();
@@ -191,7 +191,9 @@ public class GameManager : MonoBehaviour
         playClock = 0f;
 
         var pose = PoseReceiver.Instance;
-        bool shouldCalibrate = requireStartupCalibration && pose != null && pose.ShouldRunStartupCalibration();
+        bool shouldCalibrate = requireStartupCalibration
+                               && pose != null
+                               && pose.ShouldRunStartupCalibration();
         if (shouldCalibrate)
         {
             pose.BeginStartupCalibration();
@@ -200,6 +202,7 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        // No calibration needed — go straight to 3-2-1 countdown.
         EnterCountdown();
     }
 
@@ -307,7 +310,8 @@ public class GameManager : MonoBehaviour
 
     public bool ShouldEnterNameInput()
     {
-        return forceNameInput;
+        // Client requested to skip NameInput entirely.
+        return false;
     }
 
     public void ConfirmDefaultPlayerName()

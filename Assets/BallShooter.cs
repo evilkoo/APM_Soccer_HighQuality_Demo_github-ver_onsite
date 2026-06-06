@@ -258,6 +258,9 @@ public class BallShooter : MonoBehaviour
         ballCol.radius    = 0.5f;
         ballCol.isTrigger = false;
 
+        // Anti-Tunneling: Force Continuous Dynamic collision detection
+        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+
         // Ground shadow
         go.AddComponent<BallShadow>();
 

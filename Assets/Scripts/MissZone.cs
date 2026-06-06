@@ -11,6 +11,16 @@ public class MissZone : MonoBehaviour
         _box.isTrigger = true;
     }
 
+    void Start()
+    {
+        // Anti-Tunneling: Ensure Rigidbody is Continuous Dynamic if it exists
+        var rb = GetComponent<Rigidbody>();
+        if (rb != null)
+        {
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+        }
+    }
+
     public void Configure(float zPosition, Vector2 size, float depth)
     {
         if (_box == null)

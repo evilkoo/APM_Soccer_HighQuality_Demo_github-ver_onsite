@@ -217,6 +217,9 @@ public static class AutoBootstrap
         npcGo.transform.position = npcPos;
         npcGo.transform.rotation = Quaternion.LookRotation(Vector3.back);
         npcGo.AddComponent<NpcFootballer>();
+        
+        // Make it visible in Editor so it can be saved in the scene if needed
+        npcGo.hideFlags = HideFlags.None;
 
         var shooter = Object.FindObjectOfType<BallShooter>();
         if (shooter != null)

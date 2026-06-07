@@ -42,6 +42,49 @@ public class ScoreUI : MonoBehaviour
     public Texture2D agencyCharacterRight;
     [Range(0f, 1f)] public float agencyOverlayAlpha = 1f;
 
+    // ──────────────────────────────────────────────────────────────
+    // Inspector 可調：Attract / Ready 畫面佈局
+    // ──────────────────────────────────────────────────────────────
+
+    [Header("Agency Start Layout - Logo")]
+    [SerializeField, Range(0f, 1f)] float logoX = 0.5f;
+    [SerializeField, Range(0f, 1f)] float logoY = 0.05f;
+    [SerializeField, Range(0f, 2f)] float logoWidth = 0.20f;
+    [SerializeField, Range(0f, 2f)] float logoHeight = 0.10f;
+
+    [Header("Agency Start Layout - GAME START Button")]
+    [SerializeField, Range(0f, 1f)] float startBtnX = 0.5f;
+    [SerializeField, Range(0f, 1f)] float startBtnY = 0.5f;
+    [SerializeField, Range(0f, 2f)] float startBtnWidth = 0.42f;
+    [SerializeField, Range(0f, 2f)] float startBtnHeight = 0.22f;
+
+    [Header("Agency Start Layout - Characters (全部底邊貼齊螢幕最底)")]
+    [SerializeField, Range(0f, 1f)] float charLeftX = 0.04f;
+    [SerializeField, Range(0f, 2f)] float charLeftWidth = 0.22f;
+    [SerializeField, Range(0f, 2f)] float charLeftHeight = 0.62f;
+
+    [SerializeField, Range(0f, 1f)] float charMidLeftX = 0.20f;
+    [SerializeField, Range(0f, 2f)] float charMidLeftWidth = 0.16f;
+    [SerializeField, Range(0f, 2f)] float charMidLeftHeight = 0.48f;
+
+    [SerializeField, Range(0f, 1f)] float charMidRightX = 0.80f;
+    [SerializeField, Range(0f, 2f)] float charMidRightWidth = 0.16f;
+    [SerializeField, Range(0f, 2f)] float charMidRightHeight = 0.48f;
+
+    [SerializeField, Range(0f, 1f)] float charRightX = 0.96f;
+    [SerializeField, Range(0f, 2f)] float charRightWidth = 0.26f;
+    [SerializeField, Range(0f, 2f)] float charRightHeight = 0.72f;   // 紫怪獨立高度
+
+    [Header("Agency Start Layout - Prompt Box (提示框與字)")]
+    [SerializeField, Range(0f, 1f)]  float promptBoxX      = 0.5f;    // 水平中心（0~1）
+    [SerializeField, Range(0f, 1f)]  float promptBoxY      = 0.65f;   // 頂邊起始 Y（佔螢幕比）
+    [SerializeField, Range(0f, 1f)]  float promptBoxWidth  = 0.48f;   // 框寬（佔螢幕比）
+    [SerializeField, Range(0f, 1f)]  float promptBoxHeight = 0.18f;   // 框高（佔螢幕比）
+    [SerializeField, Range(10, 100)] int   promptFontSize  = 40;      // 中文提示字大小
+    [SerializeField, Range(10, 80)]  int   promptEnFontSize = 22;     // 英文提示字大小
+
+    // ──────────────────────────────────────────────────────────────
+
     public Color accentGold = new Color(1f, 0.82f, 0.25f);
     public Color accentGreen = new Color(0.2f, 0.85f, 0.4f);
     public Color accentRed = new Color(0.95f, 0.2f, 0.2f);
@@ -247,47 +290,84 @@ public class ScoreUI : MonoBehaviour
     {
         float W = Screen.width, H = Screen.height;
 
-        // APM Logo — 頂部置中，5% safety margin，pivot 頂邊中央
-        DrawAgencyAnchored(agencyLogo, W * 0.5f, H * 0.05f, W * 0.20f, H * 0.10f, 0.5f, 0f, 0.95f);
+        // ── Logo：頂部置中 + Alpha 閃爍 ──────────────────────────
+        float logoAlpha = 0.6f + 0.4f * Mathf.Sin(Time.time * 3f);
+        // pivot (0.5, 0) → 頂邊中央錨點
+        DrawAgencyAnchored(agencyLogo,
+            W * logoX, H * logoY,
+            W * logoWidth, H * logoHeight,
+            0.5f, 0f, logoAlpha);
 
-        // 公仔 — 底部錨定
+        // ── 公仔：底邊 100% 貼齊螢幕最底 ────────────────────────
         DrawAttractCharacterLayers(W, H);
 
-        // GAME START — 正中央，寬度 42%
-        DrawAgencyCentered(agencyStartTitle, W * 0.5f, H * 0.5f, W * 0.42f, H * 0.22f, 1f);
+        // ── GAME START：正中央 + 呼吸縮放 ────────────────────────
+        float breathe = 1f + Mathf.Sin(Time.time * 4f) * 0.05f;
+        float gsW = W * startBtnWidth * breathe;
+        float gsH = H * startBtnHeight * breathe;
+        DrawAgencyCentered(agencyStartTitle, W * startBtnX, H * startBtnY, gsW, gsH, 1f);
 
-        float pct = Mathf.Clamp01(gm.readyHoldProgress01);
-        float panelW = Mathf.Min(660f, W * 0.42f);
-        float panelH = 132f;
-        float panelX = (W - panelW) * 0.5f;
-        float panelY = H * 0.80f;  // 下移避免遮住 GAME START
+        // ── 提示框 ────────────────────────────────────────────────
+        float pct    = Mathf.Clamp01(gm.readyHoldProgress01);
+        float panelW = W * promptBoxWidth;
+        float panelH = H * promptBoxHeight;
+        float panelX = W * promptBoxX - panelW * 0.5f;   // 水平置中
+        float panelY = H * promptBoxY;
+
         float barW = panelW * 0.78f;
         float barH = 20f;
         float barX = panelX + (panelW - barW) * 0.5f;
-        float barY = panelY + 78f;
+        float barY = panelY + panelH * 0.68f;             // 框高 68% 處畫進度條
+
         Color readyCol = gm.isReadyPoseActive ? accentGreen : new Color(0.55f, 0.55f, 0.55f);
         _readyFillTex.SetPixel(0, 0, readyCol); _readyFillTex.Apply();
 
+        // 1. 先畫黑框（最底層）
         GUI.DrawTexture(new Rect(panelX, panelY, panelW, panelH), _bgTex);
-        GUI.Label(new Rect(panelX, panelY + 10f, panelW, 38f), "雙手舉起並維持 1.5 秒開始", _big);
-        GUI.Label(new Rect(panelX, panelY + 48f, panelW, 24f), "Raise both hands and hold to start", _small);
+
+        // 2. 再畫閃爍文字（在框上方）
+        float blink = 0.5f + 0.5f * Mathf.Sin(Time.time * 8f);
+        var bigPrompt   = Style(promptFontSize,   FontStyle.Bold,   TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, blink));
+        var smallPrompt = Style(promptEnFontSize, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, blink * 0.9f));
+
+        float zhH = panelH * 0.40f;
+        float enH = panelH * 0.25f;
+        GUI.Label(new Rect(panelX, panelY + panelH * 0.04f, panelW, zhH), "雙手舉起並維持 1.5 秒開始", bigPrompt);
+        GUI.Label(new Rect(panelX, panelY + panelH * 0.44f, panelW, enH), "Raise both hands and hold to start", smallPrompt);
+
+        // 3. 進度條（不閃，確保可讀）
         GUI.DrawTexture(new Rect(barX, barY, barW, barH), _readyBgTex);
         GUI.DrawTexture(new Rect(barX, barY, barW * pct, barH), _readyFillTex);
 
         string progressText = gm.isReadyPoseActive
             ? $"準備中 {gm.readyHoldTime:0.0} / {gm.readyHoldDuration:0.0}s"
             : "請先把雙手舉高";
-        GUI.Label(new Rect(barX, barY + 22f, barW, 24f), progressText, _small);
+        GUI.Label(new Rect(barX, barY + barH + 2f, barW, 26f), progressText, _small);
     }
 
     void DrawAttractCharacterLayers(float W, float H)
     {
-        // 全部 anchorY = H，pivotY = 1f → 底邊鎖定螢幕最底
-        // 高度約 38-40%，寬度按比例
-        DrawAgencyAnchored(agencyCharacterLeft,    W * 0.01f, H, W * 0.17f, H * 0.40f, 0f,  1f, 1f);
-        DrawAgencyAnchored(agencyCharacterMidLeft, W * 0.16f, H, W * 0.13f, H * 0.30f, 0f,  1f, 1f);
-        DrawAgencyAnchored(agencyCharacterMidRight,W * 0.84f, H, W * 0.13f, H * 0.30f, 1f,  1f, 1f);
-        DrawAgencyAnchored(agencyCharacterRight,   W * 0.99f, H, W * 0.17f, H * 0.40f, 1f,  1f, 1f);
+        // 全部 anchorY = H，pivotY = 1f → 底邊 100% 貼齊螢幕最底，無 margin
+        // pivotX: 左兩隻 = 0（往右延伸），右兩隻 = 1（往左延伸）
+        DrawAgencyAnchored(agencyCharacterLeft,
+            W * charLeftX,    H,
+            W * charLeftWidth,    H * charLeftHeight,
+            0f, 1f, 1f);
+
+        DrawAgencyAnchored(agencyCharacterMidLeft,
+            W * charMidLeftX, H,
+            W * charMidLeftWidth, H * charMidLeftHeight,
+            0f, 1f, 1f);
+
+        DrawAgencyAnchored(agencyCharacterMidRight,
+            W * charMidRightX, H,
+            W * charMidRightWidth, H * charMidRightHeight,
+            1f, 1f, 1f);
+
+        DrawAgencyAnchored(agencyCharacterRight,
+            W * charRightX,   H,
+            W * charRightWidth,   H * charRightHeight,   // 紫怪獨立高度
+            1f, 1f, 1f);
     }
 
     void DrawCountdownOverlay(GameManager gm)
@@ -390,19 +470,16 @@ public class ScoreUI : MonoBehaviour
         GUI.Label(new Rect(cX, y, cW, 50), $"總分 Score: {gm.score}", _big); y += 50;
         GUI.Label(new Rect(cX, y, cW, 40),
             $"擋到 {gm.saves}  |  漏波 {gm.misses}  |  最長 Combo ×{gm.maxCombo}", _med); y += 50;
-        
-        // Placeholder for Ranking (Top 10 logic to be implemented)
+
         GUI.Label(new Rect(cX, y, cW, 40),
             $"本局排名 Ranking: #1 / Top 10", _med); y += 50;
 
-        // Show remaining time for the result screen
         float remainingResultTime = Mathf.Max(0f, gm.resultShowDuration - (Time.time - gm._resultStartedAt));
         GUI.Label(new Rect(cX, y, cW, 30),
             $"拍照留念 Photo Time: {Mathf.CeilToInt(remainingResultTime)}s", _small); y += 40;
 
         if (gm.allowResultHandsUpRestart)
         {
-            // Hands-up to restart for the next player (体感, no keyboard needed).
             float barW = cW * 0.62f;
             float barH = 24f;
             float barX = cX + (cW - barW) * 0.5f;

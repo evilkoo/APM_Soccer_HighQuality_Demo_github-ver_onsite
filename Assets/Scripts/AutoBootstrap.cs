@@ -40,7 +40,8 @@ public static class AutoBootstrap
     {
         var gmGo = FindOrCreate("GAME_MANAGER");
         var gameManager = EnsureComp<GameManager>(gmGo);
-        EnsureComp<ScoreUI>(gmGo);
+        if (gmGo.GetComponent<ScoreUI>() == null)
+            Debug.LogError("[AutoBootstrap] 請手動將 ScoreUI 掛載到 GAME_MANAGER 上！");
         EnsureComp<SaveFX>(gmGo);
         SetupGameManager(gameManager);
 

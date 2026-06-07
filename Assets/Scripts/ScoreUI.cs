@@ -1,5 +1,9 @@
 using UnityEngine;
 
+#if UNITY_EDITOR
+using UnityEditor;
+#endif
+
 /// <summary>
 /// Full HUD overhaul — Kinect Soccer style.
 /// Top bar: Score (left) | Timer progress bar (center) | Saves (right)
@@ -8,6 +12,16 @@ using UnityEngine;
 /// </summary>
 public class ScoreUI : MonoBehaviour
 {
+#if UNITY_EDITOR
+    const string DisplayFontPath = "Assets/agenecy desgin/game graphic_v3_Folder/game graphic_v3_Folder/Fonts/good timing bd.otf";
+    const string AgencyLogoPath = "Assets/agenecy desgin/AgencyArtExported/Layers/agency_logo_apm.png";
+    const string AgencyStartTitlePath = "Assets/agenecy desgin/AgencyArtExported/Layers/agency_game_start_title.png";
+    const string AgencyCountdownBadgePath = "Assets/agenecy desgin/AgencyArtExported/Layers/agency_countdown_badge.png";
+    const string AgencyResultTrophyPath = "Assets/agenecy desgin/AgencyArtExported/Layers/agency_result_trophy.png";
+    const string AgencyWinnerBadgePath = "Assets/agenecy desgin/AgencyArtExported/Layers/agency_result_winner_badge.png";
+    const string AgencyConfettiPath = "Assets/agenecy desgin/AgencyArtExported/Layers/agency_confetti_2400x1400.png.png";
+#endif
+
     [Header("Font")]
     public Font displayFont;
 
@@ -33,6 +47,9 @@ public class ScoreUI : MonoBehaviour
 
     void OnEnable()
     {
+#if UNITY_EDITOR
+        AutoAssignAgencyAssets();
+#endif
         _bgTex = MakeTex(bgDark);
         _whiteTex = MakeTex(Color.white);
         _timerFillTex = MakeTex(timerNormal);
@@ -53,6 +70,37 @@ public class ScoreUI : MonoBehaviour
 
     static Texture2D MakeTex(Color c) { var t = new Texture2D(1, 1); t.SetPixel(0, 0, c); t.Apply(); return t; }
     static void DestroyTex(ref Texture2D t) { if (t != null) { Destroy(t); t = null; } }
+
+#if UNITY_EDITOR
+    void OnValidate()
+    {
+        AutoAssignAgencyAssets();
+    }
+
+    void AutoAssignAgencyAssets()
+    {
+        bool changed = false;
+        changed |= AssignIfMissing(ref displayFont, DisplayFontPath);
+        changed |= AssignIfMissing(ref agencyLogo, AgencyLogoPath);
+        changed |= AssignIfMissing(ref agencyStartTitle, AgencyStartTitlePath);
+        changed |= AssignIfMissing(ref agencyCountdownBadge, AgencyCountdownBadgePath);
+        changed |= AssignIfMissing(ref agencyResultTrophy, AgencyResultTrophyPath);
+        changed |= AssignIfMissing(ref agencyWinnerBadge, AgencyWinnerBadgePath);
+        changed |= AssignIfMissing(ref agencyConfetti, AgencyConfettiPath);
+
+        if (changed)
+            EditorUtility.SetDirty(this);
+    }
+
+    static bool AssignIfMissing<T>(ref T field, string assetPath) where T : Object
+    {
+        if (field != null)
+            return false;
+
+        field = AssetDatabase.LoadAssetAtPath<T>(assetPath);
+        return field != null;
+    }
+#endif
 
     void EnsureStyles()
     {

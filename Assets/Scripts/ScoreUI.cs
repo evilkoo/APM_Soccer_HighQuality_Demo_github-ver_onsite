@@ -20,6 +20,10 @@ public class ScoreUI : MonoBehaviour
     const string AgencyResultTrophyPath = "Assets/agenecy desgin/AgencyArtExported/Layers/agency_result_trophy.png";
     const string AgencyWinnerBadgePath = "Assets/agenecy desgin/AgencyArtExported/Layers/agency_result_winner_badge.png";
     const string AgencyConfettiPath = "Assets/agenecy desgin/AgencyArtExported/Layers/agency_confetti_2400x1400.png.png";
+    const string AgencyCharacterLeftPath = "Assets/agenecy desgin/AgencyArtExported/Layers/character/資產 22000.png";
+    const string AgencyCharacterMidLeftPath = "Assets/agenecy desgin/AgencyArtExported/Layers/character/資產 32000.png";
+    const string AgencyCharacterMidRightPath = "Assets/agenecy desgin/AgencyArtExported/Layers/character/資產 42000.png";
+    const string AgencyCharacterRightPath = "Assets/agenecy desgin/AgencyArtExported/Layers/character/資產 52000.png";
 #endif
 
     [Header("Font")]
@@ -32,6 +36,10 @@ public class ScoreUI : MonoBehaviour
     public Texture2D agencyResultTrophy;
     public Texture2D agencyWinnerBadge;
     public Texture2D agencyConfetti;
+    public Texture2D agencyCharacterLeft;
+    public Texture2D agencyCharacterMidLeft;
+    public Texture2D agencyCharacterMidRight;
+    public Texture2D agencyCharacterRight;
     [Range(0f, 1f)] public float agencyOverlayAlpha = 1f;
 
     public Color accentGold = new Color(1f, 0.82f, 0.25f);
@@ -87,6 +95,10 @@ public class ScoreUI : MonoBehaviour
         changed |= AssignIfMissing(ref agencyResultTrophy, AgencyResultTrophyPath);
         changed |= AssignIfMissing(ref agencyWinnerBadge, AgencyWinnerBadgePath);
         changed |= AssignIfMissing(ref agencyConfetti, AgencyConfettiPath);
+        changed |= AssignIfMissing(ref agencyCharacterLeft, AgencyCharacterLeftPath);
+        changed |= AssignIfMissing(ref agencyCharacterMidLeft, AgencyCharacterMidLeftPath);
+        changed |= AssignIfMissing(ref agencyCharacterMidRight, AgencyCharacterMidRightPath);
+        changed |= AssignIfMissing(ref agencyCharacterRight, AgencyCharacterRightPath);
 
         if (changed)
             EditorUtility.SetDirty(this);
@@ -234,33 +246,48 @@ public class ScoreUI : MonoBehaviour
     void DrawAttractReadyOverlay(GameManager gm)
     {
         float W = Screen.width, H = Screen.height;
-        DrawAgencyFullScreen(agencyLogo, 0f, 0f, W, H, ScaleMode.ScaleAndCrop, 0.9f, 0.16f);
-        DrawAgencyCentered(agencyStartTitle, W * 0.5f, H * 0.44f, W * 0.56f, H * 0.24f, 1f);
-        GUI.Label(new Rect(0, H * 0.24f, W, 220), "APM 守龍門\nAPM GOAL KEEPER", _big);
-        GUI.Label(new Rect(0, H * 0.46f, W, 60), "雙手舉起並維持 1.5 秒開始", _med);
-        GUI.Label(new Rect(0, H * 0.52f, W, 40), "Raise both hands and hold to start", _small);
+
+        // APM Logo — 頂部置中，5% safety margin，pivot 頂邊中央
+        DrawAgencyAnchored(agencyLogo, W * 0.5f, H * 0.05f, W * 0.20f, H * 0.10f, 0.5f, 0f, 0.95f);
+
+        // 公仔 — 底部錨定
+        DrawAttractCharacterLayers(W, H);
+
+        // GAME START — 正中央，寬度 42%
+        DrawAgencyCentered(agencyStartTitle, W * 0.5f, H * 0.5f, W * 0.42f, H * 0.22f, 1f);
 
         float pct = Mathf.Clamp01(gm.readyHoldProgress01);
-        float barW = Mathf.Min(520f, W * 0.5f);
-        float barH = 26f;
-        float barX = (W - barW) * 0.5f;
-        float barY = H * 0.60f;
+        float panelW = Mathf.Min(660f, W * 0.42f);
+        float panelH = 132f;
+        float panelX = (W - panelW) * 0.5f;
+        float panelY = H * 0.80f;  // 下移避免遮住 GAME START
+        float barW = panelW * 0.78f;
+        float barH = 20f;
+        float barX = panelX + (panelW - barW) * 0.5f;
+        float barY = panelY + 78f;
         Color readyCol = gm.isReadyPoseActive ? accentGreen : new Color(0.55f, 0.55f, 0.55f);
         _readyFillTex.SetPixel(0, 0, readyCol); _readyFillTex.Apply();
 
+        GUI.DrawTexture(new Rect(panelX, panelY, panelW, panelH), _bgTex);
+        GUI.Label(new Rect(panelX, panelY + 10f, panelW, 38f), "雙手舉起並維持 1.5 秒開始", _big);
+        GUI.Label(new Rect(panelX, panelY + 48f, panelW, 24f), "Raise both hands and hold to start", _small);
         GUI.DrawTexture(new Rect(barX, barY, barW, barH), _readyBgTex);
         GUI.DrawTexture(new Rect(barX, barY, barW * pct, barH), _readyFillTex);
 
         string progressText = gm.isReadyPoseActive
             ? $"準備中 {gm.readyHoldTime:0.0} / {gm.readyHoldDuration:0.0}s"
             : "請先把雙手舉高";
-        GUI.Label(new Rect(barX, barY + 32f, barW, 36f), progressText, _small);
+        GUI.Label(new Rect(barX, barY + 22f, barW, 24f), progressText, _small);
+    }
 
-        string debugReadyText = gm.isUsingDebugReadySimulation
-            ? $"Debug Ready Sim: ON ({gm.debugReadyKey})"
-            : $"Debug: 按住 {gm.debugReadyKey} 模擬雙手舉起";
-        GUI.Label(new Rect(0, barY + 72f, W, 36f), debugReadyText, _small);
-        GUI.Label(new Rect(0, barY + 104f, W, 36f), "Debug: 按 SPACE 直接開始", _small);
+    void DrawAttractCharacterLayers(float W, float H)
+    {
+        // 全部 anchorY = H，pivotY = 1f → 底邊鎖定螢幕最底
+        // 高度約 38-40%，寬度按比例
+        DrawAgencyAnchored(agencyCharacterLeft,    W * 0.01f, H, W * 0.17f, H * 0.40f, 0f,  1f, 1f);
+        DrawAgencyAnchored(agencyCharacterMidLeft, W * 0.16f, H, W * 0.13f, H * 0.30f, 0f,  1f, 1f);
+        DrawAgencyAnchored(agencyCharacterMidRight,W * 0.84f, H, W * 0.13f, H * 0.30f, 1f,  1f, 1f);
+        DrawAgencyAnchored(agencyCharacterRight,   W * 0.99f, H, W * 0.17f, H * 0.40f, 1f,  1f, 1f);
     }
 
     void DrawCountdownOverlay(GameManager gm)
@@ -419,6 +446,15 @@ public class ScoreUI : MonoBehaviour
         var old = GUI.color;
         GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha * agencyOverlayAlpha));
         GUI.DrawTexture(new Rect(x, y, width, height * heightFactor), tex, scaleMode, true);
+        GUI.color = old;
+    }
+
+    void DrawAgencyAnchored(Texture2D tex, float anchorX, float anchorY, float width, float height, float pivotX, float pivotY, float alpha = 1f)
+    {
+        if (tex == null) return;
+        var old = GUI.color;
+        GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha * agencyOverlayAlpha));
+        GUI.DrawTexture(new Rect(anchorX - width * pivotX, anchorY - height * pivotY, width, height), tex, ScaleMode.ScaleToFit, true);
         GUI.color = old;
     }
 }

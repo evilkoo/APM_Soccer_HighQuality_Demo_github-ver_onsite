@@ -238,6 +238,8 @@ Playing 狀態使用一個 playClock（從 0 累加到 49s，對應流程表 11-
 - [ ] 主 HUD：頂部倒數計時、分數、目前 Combo 數。
 - [ ] 提示 UI：中央 Ready、GO、FINAL 10 SECONDS 的動態文字。
 - [ ] 結算 UI：展示總分、Saves 數、Max Combo、Rating（評級）以及 Leaderboard。
+- [x] `ScoreUI.cs` 已加入 Agency Start / Countdown / Result layer 的 Texture2D 欄位與 OnGUI 顯示入口。
+- [ ] 還原並確認 `ScoreUI` / Result UI：PlayMode 需穩定顯示分數、Saves、Combo、Result card、Ranking placeholder。
 
 🖼️ 8.4 Agency 美術整合 (Agency Art Integration)
 
@@ -245,14 +247,17 @@ Playing 狀態使用一個 playClock（從 0 累加到 49s，對應流程表 11-
 - [x] 確認倒數、開始、結果用前景素材已可供整合（包括更新後的 `agency_countdown_badge.png`）。
 - [x] 建立 `AgencyArtCanvas` / 狀態 panel 初版架構（Start / Countdown / Gameplay / Result / Fallback）。
 - [x] 實作 `AgencyArtFlowUI.cs` 初版，按 `GameManager.State` / `CurrentPhase()` 切換畫面。
-- [ ] 將 Countdown badge、Result trophy / winner badge、confetti 接到對應 panel。
-- [ ] 將 Gameplay 狀態由 full overlay 改為 Fake 3D Stadium world-space 背景層，避免 artboard 蓋住 3D 手套與足球。
+- [ ] 將 Countdown badge、Result trophy / winner badge、confetti 接入 `ScoreUI` / `GameManager.State` 流程，而非 AgencyArtCanvas panel 主控。
+- [x] 暫時停用 `AgencyArtCanvas` 的 Canvas 顯示，避免 Screen Space Overlay artboard 擋住 3D 手套。
+- [ ] Gameplay 階段禁止使用 full artboard；只可逐步接透明 overlay layer，例如 goal frame。
 - [x] 建立 `Fake3DStadiumBuilder.cs`，用 `Sky / Bleachers / Grass` 自動生成 Z-depth 背景層。(已取消，改為人手搭建 Image Plane)
-- [ ] 為 `football background layer` 六張素材定義最終用途、Z 軸位置與透明前後景規則。
+- [x] 不再做 fake 3D depth，自此保留現有 scene layout / image plane 排位作為 base。
+- [ ] 為 `football background layer` 六張素材定義最終用途、現有 scene 排位規則與透明前後景規則。
 - [ ] 套用客戶 `Good Timing` 字體到正式 UI 數字 / 英文標題，並定義中文字 fallback。
-- [ ] 建立 `AgencyArtLayerFX.cs`，集中處理 pop / pulse / shimmer / float / confetti drift 等效果。
+- [x] 建立 `AgencyArtLayerFX.cs`，集中處理 pop / pulse / shimmer / float / confetti drift 等效果。
 - [ ] 統一 Agency layer 的 Texture Importer 設定（mipmap / alpha / sprite type / compression）。
 - [ ] 規劃將現有 `ScoreUI` 由 debug HUD 過渡成正式 Agency HUD。
+- [ ] 修正「第一球成功得分後，後續擋球不再加分」問題：需檢查 Ball / GameManager scoring flow、save 判定 arming、spawned ball 初始化。
 
 9. 相關檔案 (File References)
 
@@ -263,27 +268,16 @@ Playing 狀態使用一個 playClock（從 0 累加到 49s，對應流程表 11-
   - Assets/Scripts/Ball.cs — 球-手套碰撞、得分與 Miss 平面判定
   - Assets/Scripts/ScoreUI.cs — HUD 與結算 UI 顯示
   - Assets/Scripts/AgencyArtFlowUI.cs — Agency full layout / panel 狀態切換
-  - Assets/Scripts/Fake3DStadiumBuilder.cs — Fake 3D Stadium 背景分層生成器（待建立）
+  - Assets/Scripts/Fake3DStadiumBuilder.cs — Fake 3D Stadium 背景分層生成器（已取消自動 depth 方案，保留作參考）
   - Assets/Editor/SetupAgencyArtScene.cs — 初版 Agency Canvas / panel 自動建立工具
   - Assets/Scripts/SaveFX.cs — 擋球特效回饋
   - pose_server.py — 原型 pose 伺服器
 
 10. 變更日誌 (Changelog)
 
+  - [2026-06-07] — ScoreUI-first integration status + current scene-base decision
+      - 確認 `AgencyArtCanvas` 會遮住 3D 手套，已暫時停用 Canvas 顯示；`ScoreUI.cs` 已加入 Agency Start / Countdown / Result layer 欄位與 OnGUI 顯示入口。Gameplay 不再採用 fake 3D depth，保留目前 scene layout / image plane 排位作為 base；目前需優先修正「第一球得分後，後續擋球不再加分」與 `ScoreUI` / Result 顯示穩定性。
+
   - [2026-06-06] — 移除 `Fake3DStadiumBuilder.cs` 及相關物件，改由人手搭建背景 Image Plane，解決 Collider 阻擋球及 SendMessage 警告問題。
-
-  - [2026-06-06] — Agency layer FX + importer spec
-      - 補入 Agency 各張透明 PNG 的出現位置、動態效果規格，以及 Texture Importer 的 UI-friendly 標準，作為後續實作 `AgencyArtLayerFX.cs` 與素材整理依據。
-
-  - [2026-06-06] — Fake 3D stadium planning + font spec
-      - 補入 `football background layer` 六張分層素材、Gameplay 背景改為 world-space fake 3D 的整合原則，並記錄 `Good Timing` 客戶字體將用於正式 UI 數字與英文標題。
-
-  - [2026-06-06] — Agency art integration spec + flow hookup
-      - 加入 Agency AI 美術整合規格，正式指定 `2400 x 1400` / `12:7` LED 基準、4 張 full layout 與前景 layers 的用途，並新增 `AgencyArtFlowUI.cs` 作為狀態切換腳本接入點。
-
-  - [2026-06-03] — Hand mapping + anti-instant-trigger fix
-      - HandFollow 改為 body-relative X mapping，避免雙手自然放下時手套被拉到龍門左右邊界；Ball 改用畫面上實際手套位置做 visual hit，並加入 save arming（最短生成時間 / 最短飛行距離）避免中路出球即時誤判得分。
-
-  - [2026-06-01] — Master Integration
       - 整合客戶 9 段 66 秒流程、ONLY GLOVE 規格，並寫入 AI 協作守則、美術/UI/流程
         Checklist，正式作為專案唯一真相文件。

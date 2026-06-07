@@ -83,6 +83,25 @@ public class ScoreUI : MonoBehaviour
     [SerializeField, Range(10, 100)] int   promptFontSize  = 40;      // 中文提示字大小
     [SerializeField, Range(10, 80)]  int   promptEnFontSize = 22;     // 英文提示字大小
 
+    [Header("Agency Countdown Layout")]
+    [SerializeField, Range(0f, 1f)]   float countdownTimerY     = 0.4f;   // 橙色計時器的 Y 軸位置
+    [SerializeField, Range(0.1f, 2f)] float countdownTimerScale = 1.0f;   // 橙色計時器的縮放大小
+    [SerializeField, Range(10, 150)]  int   countdownNumFontSize = 80;    // 3,2,1 數字字體大小
+    [SerializeField, Range(0f, 1f)]   float readyTextY          = 0.65f;  // 「預備守門」文字 Y 軸
+    [SerializeField, Range(10, 100)]  int   readyTextFontSize   = 35;     // 「預備守門」文字字體大小
+    [SerializeField, Range(0.5f, 3f)] float countdownMaxScale   = 1.8f;   // 3,2,1 最大擴散倍率
+    [SerializeField, Range(0.3f, 2f)] float goDisplayDuration   = 1.0f;   // 「開始！」顯示時長（秒）
+
+    [Header("Agency Countdown Layout - Wiggle Options")]
+    [SerializeField, Range(0f, 50f)]   float countdownWiggleAmount = 15f;  // 抖動幅度（像素）
+    [SerializeField, Range(10f, 100f)] float countdownWiggleSpeed  = 45f;  // 抖動頻率
+
+    // 狀態轉換追蹤（純 ScoreUI 本地，唔郁 GameManager）
+    GameManager.State _prevState = GameManager.State.AttractReady;
+    float _goStartTime = -10f;
+    int   _lastCountdownNum  = -1;
+    float _numPulseStartTime = -10f;
+
     // ──────────────────────────────────────────────────────────────
 
     public Color accentGold = new Color(1f, 0.82f, 0.25f);
@@ -225,6 +244,11 @@ public class ScoreUI : MonoBehaviour
 
         if (gm == null) return;
 
+        // ── 偵測 Countdown → Playing 轉換，記錄 GO! 開始時間 ──────
+        if (_prevState == GameManager.State.Countdown && gm.state == GameManager.State.Playing)
+            _goStartTime = Time.time;
+        _prevState = gm.state;
+
         switch (gm.state)
         {
             case GameManager.State.AttractReady:
@@ -240,6 +264,8 @@ public class ScoreUI : MonoBehaviour
                 break;
 
             case GameManager.State.Playing:
+                // GO! 彈出特效（喺 Playing 頭段疊畫，goDisplayDuration 秒後自動消失）
+                DrawGoPop(W, H);
                 if (gm.CurrentPhase() == GameManager.PlayPhase.Tutorial)
                 {
                     var ts = Style(54, FontStyle.Bold, TextAnchor.MiddleCenter, accentGreen);
@@ -373,13 +399,49 @@ public class ScoreUI : MonoBehaviour
     void DrawCountdownOverlay(GameManager gm)
     {
         float W = Screen.width, H = Screen.height;
-        DrawAgencyCentered(agencyCountdownBadge, W * 0.5f, H * 0.48f, W * 0.28f, H * 0.5f, 1f);
-        int n = Mathf.CeilToInt(Mathf.Max(0f, gm.countdownRemaining));
-        string label = n > 0 ? n.ToString() : "GO!";
-        Color c = n > 0 ? accentGold : accentGreen;
-        var bigNum = Style(220, FontStyle.Bold, TextAnchor.MiddleCenter, c);
-        GUI.Label(new Rect(0, H * 0.22f, W, 280), label, bigNum);
-        GUI.Label(new Rect(0, H * 0.62f, W, 50), "預備守門！ Get Ready!", _med);
+
+        // ── 1. 跳秒偵測（local time trigger） ───────────────────
+        int currentNum = Mathf.CeilToInt(Mathf.Max(0f, gm.countdownRemaining));
+        if (currentNum != _lastCountdownNum && currentNum > 0)
+        {
+            _numPulseStartTime = Time.time;
+            _lastCountdownNum  = currentNum;
+        }
+
+        // ── 2. 動畫時間軸 ────────────────────────────────────────
+        float elapsed  = Time.time - _numPulseStartTime;
+        float progress = Mathf.Clamp01(elapsed / 1.0f);
+        float scaleMul = 1f + progress * (countdownMaxScale - 1f);
+        float alpha    = Mathf.Pow(1f - progress, 2f);
+
+        // ── 3. Wiggle 2D 抖動（平方衰減，跳字瞬間最強） ─────────
+        float decay    = Mathf.Pow(1f - progress, 2f);
+        float wiggleX  = Mathf.Sin(elapsed * countdownWiggleSpeed)        * countdownWiggleAmount * decay;
+        float wiggleY  = Mathf.Cos(elapsed * countdownWiggleSpeed * 1.2f) * countdownWiggleAmount * decay;
+
+        float wiggledCx = W * 0.5f          + wiggleX;
+        float wiggledCy = H * countdownTimerY + wiggleY;
+
+        // ── 4. Badge（整體跟 wiggle 震） ─────────────────────────
+        float badgeW = W * 0.28f * countdownTimerScale;
+        float badgeH = H * 0.5f  * countdownTimerScale;
+        DrawAgencyCentered(agencyCountdownBadge, wiggledCx, wiggledCy, badgeW, badgeH, 1f);
+
+        // ── 5. 數字（fontSize 縮放 + 同 badge 一起震） ───────────
+        if (currentNum > 0)
+        {
+            int scaledFontSize = Mathf.RoundToInt(countdownNumFontSize * scaleMul);
+            var bigNum = Style(scaledFontSize, FontStyle.Bold, TextAnchor.MiddleCenter, accentGold);
+            float numH = scaledFontSize * 1.6f;
+            GUI.color  = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
+            // x 偏移 wiggleX，y 以 wiggledCy 為中心
+            GUI.Label(new Rect(wiggleX, wiggledCy - numH * 0.5f, W, numH), currentNum.ToString(), bigNum);
+            GUI.color  = Color.white;
+        }
+
+        // ── 6. 「預備守門」：固定不震，保持易讀 ──────────────────
+        var readyStyle = Style(readyTextFontSize, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+        GUI.Label(new Rect(0, H * readyTextY, W, readyTextFontSize * 1.8f), "預備守門！ Get Ready!", readyStyle);
     }
 
     void DrawCalibrationOverlay(PoseReceiver pr)
@@ -506,6 +568,31 @@ public class ScoreUI : MonoBehaviour
             GUI.Label(new Rect(cX, y, cW, 34),
                 "按 SPACE 再玩  /  Press SPACE to play again", _small);
         }
+    }
+
+    void DrawGoPop(float W, float H)
+    {
+        float elapsed = Time.time - _goStartTime;
+        if (elapsed < 0f || elapsed >= goDisplayDuration) return;
+
+        float goProgress = elapsed / goDisplayDuration;   // 0→1
+
+        // Pop 彈出曲線：前 0.3 快速放大→1.2，再回彈→1.0，之後維持
+        float scaleMul;
+        if      (goProgress < 0.3f) scaleMul = Mathf.Lerp(0f,   1.2f, goProgress / 0.3f);
+        else if (goProgress < 0.5f) scaleMul = Mathf.Lerp(1.2f, 1.0f, (goProgress - 0.3f) / 0.2f);
+        else                        scaleMul = 1.0f;
+
+        // 最後 0.3 秒淡出
+        float goAlpha = goProgress > 0.7f ? 1f - (goProgress - 0.7f) / 0.3f : 1f;
+
+        float cy    = H * countdownTimerY;   // 同 badge 同一中心 Y
+        float numH  = countdownNumFontSize * 1.6f * scaleMul;
+        var goStyle = Style(countdownNumFontSize, FontStyle.Bold, TextAnchor.MiddleCenter, accentGreen);
+        var oldCol  = GUI.color;
+        GUI.color   = new Color(1f, 1f, 1f, Mathf.Clamp01(goAlpha));
+        GUI.Label(new Rect(0, cy - numH * 0.5f, W, numH), "開始！", goStyle);
+        GUI.color   = oldCol;
     }
 
     void DrawAgencyCentered(Texture2D tex, float centerX, float centerY, float width, float height, float alpha = 1f)

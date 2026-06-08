@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 #if UNITY_EDITOR
@@ -6,9 +7,9 @@ using UnityEditor;
 
 /// <summary>
 /// Full HUD overhaul — Kinect Soccer style.
-/// Top bar: Score (left) | Timer progress bar (center) | Saves (right)
+/// Top bar: Score (left) | Timer progress bar (center) | High Score (right)
 /// Center overlays: Countdown, Get Ready, Calibration, FRENZY, End card.
-/// Bottom: Pose status + Difficulty label.
+/// Combo pop animation + floating score popups.
 /// </summary>
 public class ScoreUI : MonoBehaviour
 {
@@ -43,6 +44,22 @@ public class ScoreUI : MonoBehaviour
     [Range(0f, 1f)] public float agencyOverlayAlpha = 1f;
 
     // ──────────────────────────────────────────────────────────────
+    // 頂部 HUD 排版
+    // ──────────────────────────────────────────────────────────────
+
+    [Header("Agency HUD - Top Left (Score)")]
+    [SerializeField, Range(0f, 0.5f)]   float scoreX         = 0.05f;
+    [SerializeField, Range(0f, 0.5f)]   float scoreY         = 0.05f;
+    [SerializeField, Range(50f, 500f)]  float scoreBoxWidth  = 220f;
+    [SerializeField, Range(10, 80)]     int   scoreFontSize  = 30;
+
+    [Header("Agency HUD - Top Right (High Score)")]
+    [SerializeField, Range(0.5f, 1f)]   float recordX        = 0.85f;
+    [SerializeField, Range(0f, 0.5f)]   float recordY        = 0.05f;
+    [SerializeField, Range(50f, 500f)]  float recordBoxWidth = 220f;
+    [SerializeField, Range(10, 80)]     int   recordFontSize = 30;
+
+    // ──────────────────────────────────────────────────────────────
     // Inspector 可調：Attract / Ready 畫面佈局
     // ──────────────────────────────────────────────────────────────
 
@@ -73,34 +90,77 @@ public class ScoreUI : MonoBehaviour
 
     [SerializeField, Range(0f, 1f)] float charRightX = 0.96f;
     [SerializeField, Range(0f, 2f)] float charRightWidth = 0.26f;
-    [SerializeField, Range(0f, 2f)] float charRightHeight = 0.72f;   // 紫怪獨立高度
+    [SerializeField, Range(0f, 2f)] float charRightHeight = 0.72f;
 
     [Header("Agency Start Layout - Prompt Box (提示框與字)")]
-    [SerializeField, Range(0f, 1f)]  float promptBoxX      = 0.5f;    // 水平中心（0~1）
-    [SerializeField, Range(0f, 1f)]  float promptBoxY      = 0.65f;   // 頂邊起始 Y（佔螢幕比）
-    [SerializeField, Range(0f, 1f)]  float promptBoxWidth  = 0.48f;   // 框寬（佔螢幕比）
-    [SerializeField, Range(0f, 1f)]  float promptBoxHeight = 0.18f;   // 框高（佔螢幕比）
-    [SerializeField, Range(10, 100)] int   promptFontSize  = 40;      // 中文提示字大小
-    [SerializeField, Range(10, 80)]  int   promptEnFontSize = 22;     // 英文提示字大小
+    [SerializeField, Range(0f, 1f)]  float promptBoxX      = 0.5f;
+    [SerializeField, Range(0f, 1f)]  float promptBoxY      = 0.65f;
+    [SerializeField, Range(0f, 1f)]  float promptBoxWidth  = 0.48f;
+    [SerializeField, Range(0f, 1f)]  float promptBoxHeight = 0.18f;
+    [SerializeField, Range(10, 100)] int   promptFontSize  = 40;
+    [SerializeField, Range(10, 80)]  int   promptEnFontSize = 22;
 
     [Header("Agency Countdown Layout")]
-    [SerializeField, Range(0f, 1f)]   float countdownTimerY     = 0.4f;   // 橙色計時器的 Y 軸位置
-    [SerializeField, Range(0.1f, 2f)] float countdownTimerScale = 1.0f;   // 橙色計時器的縮放大小
-    [SerializeField, Range(10, 150)]  int   countdownNumFontSize = 80;    // 3,2,1 數字字體大小
-    [SerializeField, Range(0f, 1f)]   float readyTextY          = 0.65f;  // 「預備守門」文字 Y 軸
-    [SerializeField, Range(10, 100)]  int   readyTextFontSize   = 35;     // 「預備守門」文字字體大小
-    [SerializeField, Range(0.5f, 3f)] float countdownMaxScale   = 1.8f;   // 3,2,1 最大擴散倍率
-    [SerializeField, Range(0.3f, 2f)] float goDisplayDuration   = 1.0f;   // 「開始！」顯示時長（秒）
+    [SerializeField, Range(0f, 1f)]   float countdownTimerY     = 0.4f;
+    [SerializeField, Range(0.1f, 2f)] float countdownTimerScale = 1.0f;
+    [SerializeField, Range(10, 150)]  int   countdownNumFontSize = 80;
+    [SerializeField, Range(0f, 1f)]   float readyTextY          = 0.65f;
+    [SerializeField, Range(10, 100)]  int   readyTextFontSize   = 35;
+    [SerializeField, Range(0.5f, 3f)] float countdownMaxScale   = 1.8f;
+    [SerializeField, Range(0.3f, 2f)] float goDisplayDuration   = 1.0f;
 
     [Header("Agency Countdown Layout - Wiggle Options")]
-    [SerializeField, Range(0f, 50f)]   float countdownWiggleAmount = 15f;  // 抖動幅度（像素）
-    [SerializeField, Range(10f, 100f)] float countdownWiggleSpeed  = 45f;  // 抖動頻率
+    [SerializeField, Range(0f, 50f)]   float countdownWiggleAmount = 15f;
+    [SerializeField, Range(10f, 100f)] float countdownWiggleSpeed  = 45f;
 
-    // 狀態轉換追蹤（純 ScoreUI 本地，唔郁 GameManager）
+    [Header("Agency HUD - Combo Display")]
+    [SerializeField, Range(0f, 1f)]   float comboTextY      = 0.14f;   // Combo 顯示 Y 軸
+    [SerializeField, Range(10, 120)]  int   comboBaseFontSize = 52;    // Combo 基礎字體大小
+    [SerializeField, Range(0f, 1f)]   float comboPopStrength = 0.4f;  // Pop 彈出強度 (0=無，1=40% 放大)
+
+    [Header("Agency HUD - Floating Score Popup")]
+    [SerializeField, Range(10, 100)] int popupFontSize = 35;           // 漂浮分數字體大小
+
+    // ──────────────────────────────────────────────────────────────
+    // 狀態轉換追蹤
+    // ──────────────────────────────────────────────────────────────
     GameManager.State _prevState = GameManager.State.AttractReady;
     float _goStartTime = -10f;
     int   _lastCountdownNum  = -1;
     float _numPulseStartTime = -10f;
+
+    // Combo 打擊感
+    int   _lastCombo          = 0;
+    float _comboPopStartTime  = -10f;
+
+    // Session High Score（App 開機後最高分，唔用 PlayerPrefs）
+    static int _sessionHighScore = 0;
+
+    // ──────────────────────────────────────────────────────────────
+    // 漂浮分數
+    // ──────────────────────────────────────────────────────────────
+    struct FloatingScore
+    {
+        public Vector3 worldPos;
+        public string  text;
+        public float   startTime;
+        public Color   color;
+    }
+    readonly List<FloatingScore> _floats = new List<FloatingScore>();
+
+    /// <summary>
+    /// 喺 Ball.cs ExecuteSave 後呼叫，於碰撞點彈出漂浮得分文字。
+    /// </summary>
+    public void TriggerScorePopup(Vector3 worldPos, int amount, Color color)
+    {
+        _floats.Add(new FloatingScore
+        {
+            worldPos  = worldPos,
+            text      = "+" + amount,
+            startTime = Time.time,
+            color     = color
+        });
+    }
 
     // ──────────────────────────────────────────────────────────────
 
@@ -120,12 +180,12 @@ public class ScoreUI : MonoBehaviour
 #if UNITY_EDITOR
         AutoAssignAgencyAssets();
 #endif
-        _bgTex = MakeTex(bgDark);
-        _whiteTex = MakeTex(Color.white);
+        _bgTex        = MakeTex(bgDark);
+        _whiteTex     = MakeTex(Color.white);
         _timerFillTex = MakeTex(timerNormal);
-        _timerBgTex = MakeTex(new Color(0.15f, 0.15f, 0.15f, 0.7f));
+        _timerBgTex   = MakeTex(new Color(0.15f, 0.15f, 0.15f, 0.7f));
         _readyFillTex = MakeTex(accentGreen);
-        _readyBgTex = MakeTex(new Color(0.15f, 0.15f, 0.15f, 0.8f));
+        _readyBgTex   = MakeTex(new Color(0.15f, 0.15f, 0.15f, 0.8f));
     }
 
     void OnDisable()
@@ -142,10 +202,7 @@ public class ScoreUI : MonoBehaviour
     static void DestroyTex(ref Texture2D t) { if (t != null) { Destroy(t); t = null; } }
 
 #if UNITY_EDITOR
-    void OnValidate()
-    {
-        AutoAssignAgencyAssets();
-    }
+    void OnValidate() { AutoAssignAgencyAssets(); }
 
     void AutoAssignAgencyAssets()
     {
@@ -161,16 +218,12 @@ public class ScoreUI : MonoBehaviour
         changed |= AssignIfMissing(ref agencyCharacterMidLeft, AgencyCharacterMidLeftPath);
         changed |= AssignIfMissing(ref agencyCharacterMidRight, AgencyCharacterMidRightPath);
         changed |= AssignIfMissing(ref agencyCharacterRight, AgencyCharacterRightPath);
-
-        if (changed)
-            EditorUtility.SetDirty(this);
+        if (changed) EditorUtility.SetDirty(this);
     }
 
     static bool AssignIfMissing<T>(ref T field, string assetPath) where T : Object
     {
-        if (field != null)
-            return false;
-
+        if (field != null) return false;
         field = AssetDatabase.LoadAssetAtPath<T>(assetPath);
         return field != null;
     }
@@ -179,19 +232,18 @@ public class ScoreUI : MonoBehaviour
     void EnsureStyles()
     {
         if (_big != null) return;
-        _huge = Style(180, FontStyle.Bold, TextAnchor.MiddleCenter, accentGold);
-        _big = Style(52, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
-        _med = Style(30, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
-        _small = Style(18, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.75f));
-        _chipLabel = Style(15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1, 1, 1, 0.6f));
-        _chipValue = Style(42, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+        _huge      = Style(180, FontStyle.Bold,   TextAnchor.MiddleCenter, accentGold);
+        _big       = Style(52,  FontStyle.Bold,   TextAnchor.MiddleCenter, Color.white);
+        _med       = Style(30,  FontStyle.Bold,   TextAnchor.MiddleCenter, Color.white);
+        _small     = Style(18,  FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1,1,1,0.75f));
+        _chipLabel = Style(15,  FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1,1,1,0.6f));
+        _chipValue = Style(42,  FontStyle.Bold,   TextAnchor.MiddleCenter, Color.white);
     }
 
     GUIStyle Style(int size, FontStyle fs, TextAnchor anchor, Color col)
     {
         var s = new GUIStyle(GUI.skin.label) { fontSize = size, fontStyle = fs, alignment = anchor };
-        if (displayFont != null)
-            s.font = displayFont;
+        if (displayFont != null) s.font = displayFont;
         s.normal.textColor = col;
         return s;
     }
@@ -203,15 +255,29 @@ public class ScoreUI : MonoBehaviour
         var pr = PoseReceiver.Instance;
         float W = Screen.width, H = Screen.height;
 
+        // ── 頂部背景條 ─────────────────────────────────────────────
         GUI.DrawTexture(new Rect(0, 0, W, 90), _bgTex);
 
         if (gm != null)
         {
-            DrawChip(new Rect(16, 8, 160, 74), "分數 SCORE", gm.score.ToString());
+            // ── 更新 session high score ──────────────────────────
+            if (gm.score > _sessionHighScore) _sessionHighScore = gm.score;
 
-            DrawChip(new Rect(W - 176, 8, 160, 74),
-                $"擋 {gm.saves}  漏 {gm.misses}", gm.combo > 0 ? $"COMBO ×{gm.combo}" : "");
+            // ── 左上：Score（可調位置/寬度/字體）────────────────
+            float sX = W * scoreX;
+            float sY = H * scoreY;
+            DrawHudBox(new Rect(sX, sY, scoreBoxWidth, 74),
+                "分數 SCORE", gm.score.ToString(), scoreFontSize);
 
+            // ── 右上：High Score（防裁切可調寬度）────────────────
+            float rW = recordBoxWidth;
+            float rX = W * recordX - rW;
+            float rY = H * recordY;
+            DrawHudBox(new Rect(rX, rY, rW, 74),
+                $"最高 BEST  擋{gm.saves} 漏{gm.misses}",
+                _sessionHighScore.ToString(), recordFontSize);
+
+            // ── 中上：計時進度條 ──────────────────────────────────
             float pct = gm.roundDuration > 0f ? gm.timeRemaining / gm.roundDuration : 0f;
             pct = Mathf.Clamp01(pct);
             bool urgent = gm.timeRemaining <= 10f;
@@ -229,22 +295,23 @@ public class ScoreUI : MonoBehaviour
             {
                 string diff = gm.DifficultyLabel();
                 Color dc = diff == "FRENZY!" ? accentRed :
-                           diff == "HARD" ? accentGold : accentGreen;
-                var ds = Style(16, FontStyle.Bold, TextAnchor.MiddleCenter, dc);
-                GUI.Label(new Rect(barX, barY - 18, barW, 18), diff, ds);
+                           diff == "HARD"    ? accentGold : accentGreen;
+                GUI.Label(new Rect(barX, barY - 18, barW, 18),
+                    diff, Style(16, FontStyle.Bold, TextAnchor.MiddleCenter, dc));
             }
         }
 
+        // ── Pose 狀態（右下）────────────────────────────────────
         bool visible = pr != null && pr.isVisible;
         string poseStr = visible ? "● Pose Detected" : "○ Waiting for player";
-        Color posCol = visible ? new Color(0.15f, 0.9f, 0.6f) : new Color(0.6f, 0.6f, 0.6f);
+        Color posCol   = visible ? new Color(0.15f, 0.9f, 0.6f) : new Color(0.6f, 0.6f, 0.6f);
         GUI.DrawTexture(new Rect(W - 250, H - 44, 240, 36), _bgTex);
-        var ps = Style(16, FontStyle.Normal, TextAnchor.MiddleCenter, posCol);
-        GUI.Label(new Rect(W - 250, H - 44, 240, 36), poseStr, ps);
+        GUI.Label(new Rect(W - 250, H - 44, 240, 36), poseStr,
+            Style(16, FontStyle.Normal, TextAnchor.MiddleCenter, posCol));
 
         if (gm == null) return;
 
-        // ── 偵測 Countdown → Playing 轉換，記錄 GO! 開始時間 ──────
+        // ── 偵測 Countdown→Playing 轉換，記錄 GO! 時間 ───────────
         if (_prevState == GameManager.State.Countdown && gm.state == GameManager.State.Playing)
             _goStartTime = Time.time;
         _prevState = gm.state;
@@ -264,37 +331,20 @@ public class ScoreUI : MonoBehaviour
                 break;
 
             case GameManager.State.Playing:
-                // GO! 彈出特效（喺 Playing 頭段疊畫，goDisplayDuration 秒後自動消失）
                 DrawGoPop(W, H);
-                if (gm.CurrentPhase() == GameManager.PlayPhase.Tutorial)
-                {
-                    var ts = Style(54, FontStyle.Bold, TextAnchor.MiddleCenter, accentGreen);
-                    GUI.Label(new Rect(0, H * 0.10f, W, 70), "教學示範球 — 接住第一球！", ts);
-                }
-                else if (gm.CurrentPhase() == GameManager.PlayPhase.SpecialBalls)
-                {
-                    var ss = Style(58, FontStyle.Bold, TextAnchor.MiddleCenter, accentGold);
-                    GUI.Label(new Rect(0, H * 0.08f, W, 80), "SPECIAL BALLS!", ss);
-                }
-                else if (gm.CurrentPhase() == GameManager.PlayPhase.FinalRush)
-                {
-                    var fs = Style(64, FontStyle.Bold, TextAnchor.MiddleCenter, timerUrgent);
-                    GUI.Label(new Rect(0, H * 0.08f, W, 80), "FINAL 10 SECONDS!", fs);
-                }
+                DrawComboDisplay(gm, W, H);
+                DrawPhaseBanner(gm, W, H);
                 break;
 
             case GameManager.State.ScoreCheck:
                 GUI.Label(new Rect(0, H * 0.32f, W, 120), "SCORE CHECK", _big);
-                GUI.Label(new Rect(0, H * 0.46f, W, 80),
-                    "正在確認是否進入排行榜...", _med);
+                GUI.Label(new Rect(0, H * 0.46f, W, 80), "正在確認是否進入排行榜...", _med);
                 break;
 
             case GameManager.State.NameInput:
                 GUI.Label(new Rect(0, H * 0.28f, W, 120), "NEW HIGH SCORE", _big);
-                GUI.Label(new Rect(0, H * 0.42f, W, 80),
-                    "Name Input Placeholder", _med);
-                GUI.Label(new Rect(0, H * 0.50f, W, 60),
-                    $"PLAYER: {gm.currentPlayerName}", _med);
+                GUI.Label(new Rect(0, H * 0.42f, W, 80), "Name Input Placeholder", _med);
+                GUI.Label(new Rect(0, H * 0.50f, W, 60), $"PLAYER: {gm.currentPlayerName}", _med);
                 GUI.Label(new Rect(0, H * 0.58f, W, 60),
                     "按 SPACE 確認預設名字  /  Press SPACE to confirm", _small);
                 break;
@@ -303,65 +353,156 @@ public class ScoreUI : MonoBehaviour
                 DrawEndCard(gm);
                 break;
         }
+
+        // ── 漂浮得分 popup（所有狀態均畫，Playing 用得最多）───────
+        DrawFloatingScores(W, H);
     }
 
-    void DrawChip(Rect r, string label, string value)
+    // ──────────────────────────────────────────────────────────────
+    // HUD Box（左上/右上）
+    // ──────────────────────────────────────────────────────────────
+    void DrawHudBox(Rect r, string label, string value, int valFontSize)
     {
         GUI.DrawTexture(r, _bgTex);
-        GUI.Label(new Rect(r.x, r.y + 4, r.width, 20), label, _chipLabel);
-        GUI.Label(new Rect(r.x, r.y + 20, r.width, 50), value, _chipValue);
+        var labelStyle = Style(15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1,1,1,0.6f));
+        var valueStyle = Style(valFontSize, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
+        GUI.Label(new Rect(r.x, r.y + 4,  r.width, 20), label, labelStyle);
+        GUI.Label(new Rect(r.x, r.y + 22, r.width, r.height - 22), value, valueStyle);
     }
 
+    // ──────────────────────────────────────────────────────────────
+    // Combo 打擊感顯示
+    // ──────────────────────────────────────────────────────────────
+    void DrawComboDisplay(GameManager gm, float W, float H)
+    {
+        if (gm.combo <= 0) { _lastCombo = 0; return; }
+
+        // 偵測 combo 增加 → 觸發 Pop
+        if (gm.combo > _lastCombo)
+            _comboPopStartTime = Time.time;
+        _lastCombo = gm.combo;
+
+        // Pop 動畫：0.3 秒內正弦彈出
+        float popElapsed  = Time.time - _comboPopStartTime;
+        float popProgress = Mathf.Clamp01(popElapsed / 0.3f);
+        float popScale    = 1f + Mathf.Sin(popProgress * Mathf.PI) * comboPopStrength;
+
+        // 顏色分層
+        Color comboColor;
+        if      (gm.combo >= 10) comboColor = new Color(1f, 0.92f, 0.016f); // 黃金
+        else if (gm.combo >= 5)  comboColor = new Color(1f, 0.5f,  0f);     // 亮橘
+        else                     comboColor = new Color(0.85f, 0.85f, 0.85f); // 灰白
+
+        // 高連擊（≥10）：呼吸抖動
+        if (gm.combo >= 10)
+            popScale += Mathf.Sin(Time.time * 18f) * 0.06f;
+
+        int   fontSize = Mathf.RoundToInt(comboBaseFontSize * popScale);
+        float cy       = H * comboTextY;
+        float labelH   = fontSize * 1.5f;
+        var   st       = Style(fontSize, FontStyle.Bold, TextAnchor.MiddleCenter, comboColor);
+        GUI.Label(new Rect(0, cy - labelH * 0.5f, W, labelH),
+            $"COMBO ×{gm.combo}", st);
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // Playing 階段橫幅
+    // ──────────────────────────────────────────────────────────────
+    void DrawPhaseBanner(GameManager gm, float W, float H)
+    {
+        if (gm.CurrentPhase() == GameManager.PlayPhase.Tutorial)
+        {
+            GUI.Label(new Rect(0, H * 0.10f, W, 70), "教學示範球 — 接住第一球！",
+                Style(54, FontStyle.Bold, TextAnchor.MiddleCenter, accentGreen));
+        }
+        else if (gm.CurrentPhase() == GameManager.PlayPhase.SpecialBalls)
+        {
+            GUI.Label(new Rect(0, H * 0.08f, W, 80), "SPECIAL BALLS!",
+                Style(58, FontStyle.Bold, TextAnchor.MiddleCenter, accentGold));
+        }
+        else if (gm.CurrentPhase() == GameManager.PlayPhase.FinalRush)
+        {
+            GUI.Label(new Rect(0, H * 0.08f, W, 80), "FINAL 10 SECONDS!",
+                Style(64, FontStyle.Bold, TextAnchor.MiddleCenter, timerUrgent));
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // 漂浮得分 popup
+    // ──────────────────────────────────────────────────────────────
+    void DrawFloatingScores(float W, float H)
+    {
+        if (_floats.Count == 0) return;
+        if (Camera.main == null) return;
+
+        float lifetime = 1.0f;
+        float risePixels = 80f;   // 1 秒內向上飄的像素
+
+        for (int i = _floats.Count - 1; i >= 0; i--)
+        {
+            var f       = _floats[i];
+            float t     = Time.time - f.startTime;
+            if (t >= lifetime) { _floats.RemoveAt(i); continue; }
+
+            float progress = t / lifetime;                           // 0→1
+            float alpha    = Mathf.Pow(1f - progress, 1.5f);        // 漸隱
+
+            // 3D → 螢幕座標（OnGUI y 軸與 WorldToScreenPoint 相反）
+            Vector3 screen = Camera.main.WorldToScreenPoint(f.worldPos);
+            if (screen.z < 0f) continue;
+            float sx = screen.x;
+            float sy = H - screen.y - progress * risePixels;        // 向上飄
+
+            float fs  = popupFontSize;
+            var   st  = Style((int)fs, FontStyle.Bold, TextAnchor.MiddleCenter,
+                              new Color(f.color.r, f.color.g, f.color.b, alpha));
+            GUI.Label(new Rect(sx - 80f, sy - fs * 0.5f, 160f, fs * 1.5f), f.text, st);
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // Attract / Ready 畫面
+    // ──────────────────────────────────────────────────────────────
     void DrawAttractReadyOverlay(GameManager gm)
     {
         float W = Screen.width, H = Screen.height;
 
-        // ── Logo：頂部置中 + Alpha 閃爍 ──────────────────────────
         float logoAlpha = 0.6f + 0.4f * Mathf.Sin(Time.time * 3f);
-        // pivot (0.5, 0) → 頂邊中央錨點
         DrawAgencyAnchored(agencyLogo,
-            W * logoX, H * logoY,
-            W * logoWidth, H * logoHeight,
-            0.5f, 0f, logoAlpha);
+            W * logoX, H * logoY, W * logoWidth, H * logoHeight, 0.5f, 0f, logoAlpha);
 
-        // ── 公仔：底邊 100% 貼齊螢幕最底 ────────────────────────
         DrawAttractCharacterLayers(W, H);
 
-        // ── GAME START：正中央 + 呼吸縮放 ────────────────────────
         float breathe = 1f + Mathf.Sin(Time.time * 4f) * 0.05f;
-        float gsW = W * startBtnWidth * breathe;
-        float gsH = H * startBtnHeight * breathe;
-        DrawAgencyCentered(agencyStartTitle, W * startBtnX, H * startBtnY, gsW, gsH, 1f);
+        DrawAgencyCentered(agencyStartTitle,
+            W * startBtnX, H * startBtnY,
+            W * startBtnWidth * breathe, H * startBtnHeight * breathe, 1f);
 
-        // ── 提示框 ────────────────────────────────────────────────
         float pct    = Mathf.Clamp01(gm.readyHoldProgress01);
         float panelW = W * promptBoxWidth;
         float panelH = H * promptBoxHeight;
-        float panelX = W * promptBoxX - panelW * 0.5f;   // 水平置中
+        float panelX = W * promptBoxX - panelW * 0.5f;
         float panelY = H * promptBoxY;
 
         float barW = panelW * 0.78f;
         float barH = 20f;
         float barX = panelX + (panelW - barW) * 0.5f;
-        float barY = panelY + panelH * 0.68f;             // 框高 68% 處畫進度條
+        float barY = panelY + panelH * 0.68f;
 
         Color readyCol = gm.isReadyPoseActive ? accentGreen : new Color(0.55f, 0.55f, 0.55f);
         _readyFillTex.SetPixel(0, 0, readyCol); _readyFillTex.Apply();
 
-        // 1. 先畫黑框（最底層）
         GUI.DrawTexture(new Rect(panelX, panelY, panelW, panelH), _bgTex);
 
-        // 2. 再畫閃爍文字（在框上方）
         float blink = 0.5f + 0.5f * Mathf.Sin(Time.time * 8f);
-        var bigPrompt   = Style(promptFontSize,   FontStyle.Bold,   TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, blink));
-        var smallPrompt = Style(promptEnFontSize, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, blink * 0.9f));
+        var bigPrompt   = Style(promptFontSize,   FontStyle.Bold,   TextAnchor.MiddleCenter, new Color(1f,1f,1f,blink));
+        var smallPrompt = Style(promptEnFontSize, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1f,1f,1f,blink*0.9f));
 
-        float zhH = panelH * 0.40f;
-        float enH = panelH * 0.25f;
-        GUI.Label(new Rect(panelX, panelY + panelH * 0.04f, panelW, zhH), "雙手舉起並維持 1.5 秒開始", bigPrompt);
-        GUI.Label(new Rect(panelX, panelY + panelH * 0.44f, panelW, enH), "Raise both hands and hold to start", smallPrompt);
+        GUI.Label(new Rect(panelX, panelY + panelH * 0.04f, panelW, panelH * 0.40f),
+            "雙手舉起並維持 1.5 秒開始", bigPrompt);
+        GUI.Label(new Rect(panelX, panelY + panelH * 0.44f, panelW, panelH * 0.25f),
+            "Raise both hands and hold to start", smallPrompt);
 
-        // 3. 進度條（不閃，確保可讀）
         GUI.DrawTexture(new Rect(barX, barY, barW, barH), _readyBgTex);
         GUI.DrawTexture(new Rect(barX, barY, barW * pct, barH), _readyFillTex);
 
@@ -373,34 +514,24 @@ public class ScoreUI : MonoBehaviour
 
     void DrawAttractCharacterLayers(float W, float H)
     {
-        // 全部 anchorY = H，pivotY = 1f → 底邊 100% 貼齊螢幕最底，無 margin
-        // pivotX: 左兩隻 = 0（往右延伸），右兩隻 = 1（往左延伸）
         DrawAgencyAnchored(agencyCharacterLeft,
-            W * charLeftX,    H,
-            W * charLeftWidth,    H * charLeftHeight,
-            0f, 1f, 1f);
-
+            W * charLeftX, H, W * charLeftWidth, H * charLeftHeight, 0f, 1f, 1f);
         DrawAgencyAnchored(agencyCharacterMidLeft,
-            W * charMidLeftX, H,
-            W * charMidLeftWidth, H * charMidLeftHeight,
-            0f, 1f, 1f);
-
+            W * charMidLeftX, H, W * charMidLeftWidth, H * charMidLeftHeight, 0f, 1f, 1f);
         DrawAgencyAnchored(agencyCharacterMidRight,
-            W * charMidRightX, H,
-            W * charMidRightWidth, H * charMidRightHeight,
-            1f, 1f, 1f);
-
+            W * charMidRightX, H, W * charMidRightWidth, H * charMidRightHeight, 1f, 1f, 1f);
         DrawAgencyAnchored(agencyCharacterRight,
-            W * charRightX,   H,
-            W * charRightWidth,   H * charRightHeight,   // 紫怪獨立高度
-            1f, 1f, 1f);
+            W * charRightX, H, W * charRightWidth, H * charRightHeight, 1f, 1f, 1f);
     }
 
+    // ──────────────────────────────────────────────────────────────
+    // Countdown 倒數
+    // ──────────────────────────────────────────────────────────────
     void DrawCountdownOverlay(GameManager gm)
     {
         float W = Screen.width, H = Screen.height;
 
-        // ── 1. 跳秒偵測（local time trigger） ───────────────────
+        // ── 1. 跳秒偵測 ──────────────────────────────────────────
         int currentNum = Mathf.CeilToInt(Mathf.Max(0f, gm.countdownRemaining));
         if (currentNum != _lastCountdownNum && currentNum > 0)
         {
@@ -414,36 +545,65 @@ public class ScoreUI : MonoBehaviour
         float scaleMul = 1f + progress * (countdownMaxScale - 1f);
         float alpha    = Mathf.Pow(1f - progress, 2f);
 
-        // ── 3. Wiggle 2D 抖動（平方衰減，跳字瞬間最強） ─────────
+        // ── 3. Wiggle 2D ─────────────────────────────────────────
         float decay    = Mathf.Pow(1f - progress, 2f);
         float wiggleX  = Mathf.Sin(elapsed * countdownWiggleSpeed)        * countdownWiggleAmount * decay;
         float wiggleY  = Mathf.Cos(elapsed * countdownWiggleSpeed * 1.2f) * countdownWiggleAmount * decay;
 
-        float wiggledCx = W * 0.5f          + wiggleX;
+        float wiggledCx = W * 0.5f           + wiggleX;
         float wiggledCy = H * countdownTimerY + wiggleY;
 
-        // ── 4. Badge（整體跟 wiggle 震） ─────────────────────────
+        // ── 4. Badge ────────────────────────────────────────────
         float badgeW = W * 0.28f * countdownTimerScale;
         float badgeH = H * 0.5f  * countdownTimerScale;
         DrawAgencyCentered(agencyCountdownBadge, wiggledCx, wiggledCy, badgeW, badgeH, 1f);
 
-        // ── 5. 數字（fontSize 縮放 + 同 badge 一起震） ───────────
+        // ── 5. 數字（fontSize 縮放）─────────────────────────────
         if (currentNum > 0)
         {
             int scaledFontSize = Mathf.RoundToInt(countdownNumFontSize * scaleMul);
             var bigNum = Style(scaledFontSize, FontStyle.Bold, TextAnchor.MiddleCenter, accentGold);
             float numH = scaledFontSize * 1.6f;
             GUI.color  = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha));
-            // x 偏移 wiggleX，y 以 wiggledCy 為中心
-            GUI.Label(new Rect(wiggleX, wiggledCy - numH * 0.5f, W, numH), currentNum.ToString(), bigNum);
+            GUI.Label(new Rect(wiggleX, wiggledCy - numH * 0.5f, W, numH),
+                currentNum.ToString(), bigNum);
             GUI.color  = Color.white;
         }
 
-        // ── 6. 「預備守門」：固定不震，保持易讀 ──────────────────
+        // ── 6. 「預備守門」固定不震 ─────────────────────────────
         var readyStyle = Style(readyTextFontSize, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white);
-        GUI.Label(new Rect(0, H * readyTextY, W, readyTextFontSize * 1.8f), "預備守門！ Get Ready!", readyStyle);
+        GUI.Label(new Rect(0, H * readyTextY, W, readyTextFontSize * 1.8f),
+            "預備守門！ Get Ready!", readyStyle);
     }
 
+    // ──────────────────────────────────────────────────────────────
+    // GO! 彈出特效
+    // ──────────────────────────────────────────────────────────────
+    void DrawGoPop(float W, float H)
+    {
+        float elapsed = Time.time - _goStartTime;
+        if (elapsed < 0f || elapsed >= goDisplayDuration) return;
+
+        float goProgress = elapsed / goDisplayDuration;
+        float scaleMul;
+        if      (goProgress < 0.3f) scaleMul = Mathf.Lerp(0f,   1.2f, goProgress / 0.3f);
+        else if (goProgress < 0.5f) scaleMul = Mathf.Lerp(1.2f, 1.0f, (goProgress - 0.3f) / 0.2f);
+        else                        scaleMul = 1.0f;
+
+        float goAlpha = goProgress > 0.7f ? 1f - (goProgress - 0.7f) / 0.3f : 1f;
+
+        float cy   = H * countdownTimerY;
+        float numH = countdownNumFontSize * 1.6f * scaleMul;
+        var oldCol = GUI.color;
+        GUI.color  = new Color(1f, 1f, 1f, Mathf.Clamp01(goAlpha));
+        GUI.Label(new Rect(0, cy - numH * 0.5f, W, numH), "開始！",
+            Style(countdownNumFontSize, FontStyle.Bold, TextAnchor.MiddleCenter, accentGreen));
+        GUI.color  = oldCol;
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // Calibration 畫面
+    // ──────────────────────────────────────────────────────────────
     void DrawCalibrationOverlay(PoseReceiver pr)
     {
         float W = Screen.width, H = Screen.height;
@@ -465,7 +625,7 @@ public class ScoreUI : MonoBehaviour
         GUI.Label(new Rect(0, H * 0.36f, W, 48), headlineZh, _med);
         GUI.Label(new Rect(0, H * 0.42f, W, 36), headlineEn, _small);
 
-        float pct = pr != null ? Mathf.Clamp01(pr.calibrationProgress01) : 0f;
+        float pct  = pr != null ? Mathf.Clamp01(pr.calibrationProgress01) : 0f;
         float barW = Mathf.Min(560f, W * 0.56f);
         float barH = 28f;
         float barX = (W - barW) * 0.5f;
@@ -484,38 +644,28 @@ public class ScoreUI : MonoBehaviour
                 {
                     float zoneMid = 0.5f * (pr.playerUseDistanceMinMeters + pr.playerUseDistanceMaxMeters);
                     distanceText += pr.measuredPlayerGroundDistanceMeters > zoneMid
-                        ? "  |  Step slightly toward the wall"
-                        : "  |  Step slightly away from the wall";
+                        ? "  |  Step slightly toward the wall" : "  |  Step slightly away from the wall";
                 }
-                else if (pr.isPlayerDistanceAcceptable)
-                {
-                    distanceText += "  |  OK";
-                }
+                else if (pr.isPlayerDistanceAcceptable) distanceText += "  |  OK";
             }
             else
             {
                 distanceText = $"Distance {pr.measuredPlayerDistanceMeters:0.00}m / Target {pr.targetPlayerDistanceMeters:0.00}m";
                 if (!pr.isPlayerDistanceAcceptable && pr.measuredPlayerDistanceMeters > 0.01f)
-                {
                     distanceText += pr.measuredPlayerDistanceMeters > pr.targetPlayerDistanceMeters
-                        ? "  |  Move slightly closer"
-                        : "  |  Move slightly back";
-                }
-                else if (pr.isPlayerDistanceAcceptable)
-                {
-                    distanceText += "  |  OK";
-                }
+                        ? "  |  Move slightly closer" : "  |  Move slightly back";
+                else if (pr.isPlayerDistanceAcceptable) distanceText += "  |  OK";
             }
         }
-
         GUI.Label(new Rect(0, barY + 38f, W, 36f), distanceText, _small);
         if (pr != null)
-        {
             GUI.Label(new Rect(0, barY + 70f, W, 36f),
                 $"Samples: {pr.calibrationCollectedSamples}   Jitter: {pr.measuredKinectJitter:0.0000}   Direct Z: {pr.measuredPlayerDistanceMeters:0.00}m", _small);
-        }
     }
 
+    // ──────────────────────────────────────────────────────────────
+    // End Card
+    // ──────────────────────────────────────────────────────────────
     void DrawEndCard(GameManager gm)
     {
         float W = Screen.width, H = Screen.height;
@@ -526,13 +676,12 @@ public class ScoreUI : MonoBehaviour
 
         float y = cY + 20;
         DrawAgencyCentered(agencyResultTrophy, W * 0.5f, H * 0.48f, W * 0.24f, H * 0.34f, 1f);
-        DrawAgencyCentered(agencyWinnerBadge, W * 0.5f, H * 0.22f, W * 0.34f, H * 0.13f, 1f);
-        GUI.Label(new Rect(cX, y, cW, 50), "FULL TIME", _med); y += 50;
-        GUI.Label(new Rect(cX, y, cW, 200), gm.Grade(), _huge); y += 180;
-        GUI.Label(new Rect(cX, y, cW, 50), $"總分 Score: {gm.score}", _big); y += 50;
+        DrawAgencyCentered(agencyWinnerBadge,  W * 0.5f, H * 0.22f, W * 0.34f, H * 0.13f, 1f);
+        GUI.Label(new Rect(cX, y, cW, 50),  "FULL TIME", _med);  y += 50;
+        GUI.Label(new Rect(cX, y, cW, 200), gm.Grade(), _huge);  y += 180;
+        GUI.Label(new Rect(cX, y, cW, 50),  $"總分 Score: {gm.score}", _big); y += 50;
         GUI.Label(new Rect(cX, y, cW, 40),
             $"擋到 {gm.saves}  |  漏波 {gm.misses}  |  最長 Combo ×{gm.maxCombo}", _med); y += 50;
-
         GUI.Label(new Rect(cX, y, cW, 40),
             $"本局排名 Ranking: #1 / Top 10", _med); y += 50;
 
@@ -546,8 +695,7 @@ public class ScoreUI : MonoBehaviour
             float barH = 24f;
             float barX = cX + (cW - barW) * 0.5f;
             float barY = y;
-
-            float pct = Mathf.Clamp01(gm.resultRestartProgress01);
+            float pct  = Mathf.Clamp01(gm.resultRestartProgress01);
             Color fillCol = gm.isReadyPoseActive ? accentGreen : new Color(0.55f, 0.55f, 0.55f);
             _readyFillTex.SetPixel(0, 0, fillCol); _readyFillTex.Apply();
             GUI.DrawTexture(new Rect(barX, barY, barW, barH), _readyBgTex);
@@ -570,41 +718,21 @@ public class ScoreUI : MonoBehaviour
         }
     }
 
-    void DrawGoPop(float W, float H)
-    {
-        float elapsed = Time.time - _goStartTime;
-        if (elapsed < 0f || elapsed >= goDisplayDuration) return;
-
-        float goProgress = elapsed / goDisplayDuration;   // 0→1
-
-        // Pop 彈出曲線：前 0.3 快速放大→1.2，再回彈→1.0，之後維持
-        float scaleMul;
-        if      (goProgress < 0.3f) scaleMul = Mathf.Lerp(0f,   1.2f, goProgress / 0.3f);
-        else if (goProgress < 0.5f) scaleMul = Mathf.Lerp(1.2f, 1.0f, (goProgress - 0.3f) / 0.2f);
-        else                        scaleMul = 1.0f;
-
-        // 最後 0.3 秒淡出
-        float goAlpha = goProgress > 0.7f ? 1f - (goProgress - 0.7f) / 0.3f : 1f;
-
-        float cy    = H * countdownTimerY;   // 同 badge 同一中心 Y
-        float numH  = countdownNumFontSize * 1.6f * scaleMul;
-        var goStyle = Style(countdownNumFontSize, FontStyle.Bold, TextAnchor.MiddleCenter, accentGreen);
-        var oldCol  = GUI.color;
-        GUI.color   = new Color(1f, 1f, 1f, Mathf.Clamp01(goAlpha));
-        GUI.Label(new Rect(0, cy - numH * 0.5f, W, numH), "開始！", goStyle);
-        GUI.color   = oldCol;
-    }
-
+    // ──────────────────────────────────────────────────────────────
+    // 繪圖工具
+    // ──────────────────────────────────────────────────────────────
     void DrawAgencyCentered(Texture2D tex, float centerX, float centerY, float width, float height, float alpha = 1f)
     {
         if (tex == null) return;
         var old = GUI.color;
         GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha * agencyOverlayAlpha));
-        GUI.DrawTexture(new Rect(centerX - width * 0.5f, centerY - height * 0.5f, width, height), tex, ScaleMode.ScaleToFit, true);
+        GUI.DrawTexture(new Rect(centerX - width * 0.5f, centerY - height * 0.5f, width, height),
+            tex, ScaleMode.ScaleToFit, true);
         GUI.color = old;
     }
 
-    void DrawAgencyFullScreen(Texture2D tex, float x, float y, float width, float height, ScaleMode scaleMode, float alpha = 1f, float heightFactor = 1f)
+    void DrawAgencyFullScreen(Texture2D tex, float x, float y, float width, float height,
+        ScaleMode scaleMode, float alpha = 1f, float heightFactor = 1f)
     {
         if (tex == null) return;
         var old = GUI.color;
@@ -613,12 +741,14 @@ public class ScoreUI : MonoBehaviour
         GUI.color = old;
     }
 
-    void DrawAgencyAnchored(Texture2D tex, float anchorX, float anchorY, float width, float height, float pivotX, float pivotY, float alpha = 1f)
+    void DrawAgencyAnchored(Texture2D tex, float anchorX, float anchorY,
+        float width, float height, float pivotX, float pivotY, float alpha = 1f)
     {
         if (tex == null) return;
         var old = GUI.color;
         GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha * agencyOverlayAlpha));
-        GUI.DrawTexture(new Rect(anchorX - width * pivotX, anchorY - height * pivotY, width, height), tex, ScaleMode.ScaleToFit, true);
+        GUI.DrawTexture(new Rect(anchorX - width * pivotX, anchorY - height * pivotY, width, height),
+            tex, ScaleMode.ScaleToFit, true);
         GUI.color = old;
     }
 }

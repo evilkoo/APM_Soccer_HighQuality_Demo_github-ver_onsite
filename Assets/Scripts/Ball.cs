@@ -94,10 +94,22 @@ public class Ball : MonoBehaviour
     {
         _counted = true;
         _saved = true;
-        if (GameManager.Instance != null)
-            GameManager.Instance.RegisterSave(kind, contactPt);
+        var gm = GameManager.Instance;
+        if (gm != null)
+            gm.RegisterSave(kind, contactPt);
         if (saveFxPrefab)
             Object.Instantiate(saveFxPrefab, contactPt, Quaternion.identity);
+
+        // ── 漂浮得分 popup ───────────────────────────────────────
+        var scoreUI = FindObjectOfType<ScoreUI>();
+        if (scoreUI != null && gm != null)
+        {
+            int basePts = kind == BallKind.Gold  ? gm.pointsGold  :
+                          kind == BallKind.Spin  ? gm.pointsSpin  : gm.pointsNormal;
+            Color popColor = kind == BallKind.Gold  ? new Color(1f, 0.84f, 0f) :
+                             kind == BallKind.Spin  ? new Color(0.4f, 0.8f, 1f) : Color.white;
+            scoreUI.TriggerScorePopup(contactPt, basePts, popColor);
+        }
 
         var rb = GetComponent<Rigidbody>();
         if (rb != null)

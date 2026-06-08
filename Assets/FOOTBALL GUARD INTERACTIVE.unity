@@ -910,7 +910,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &631735212
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1412,7 +1412,7 @@ Transform:
   m_GameObject: {fileID: 764910992}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -0.6, y: -7.1, z: 0}
+  m_LocalPosition: {x: 0.1, y: -7.1, z: 0}
   m_LocalScale: {x: 73.48, y: 18.59, z: 1.7692999}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1880,7 +1880,7 @@ GameObject:
   m_TagString: MainCamera
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
+  m_StaticEditorFlags: 2147483647
   m_IsActive: 1
 --- !u!81 &963194226
 AudioListener:
@@ -1950,7 +1950,7 @@ Transform:
   m_GameObject: {fileID: 963194225}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 1, z: 0, w: 0}
-  m_LocalPosition: {x: 0, y: 0, z: 32}
+  m_LocalPosition: {x: 0.21, y: 0, z: 32}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2121,7 +2121,7 @@ GameObject:
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
-  m_StaticEditorFlags: 2147483647
+  m_StaticEditorFlags: 0
   m_IsActive: 1
 --- !u!4 &1078077513
 Transform:
@@ -2131,9 +2131,9 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1078077512}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.51, y: -1.44, z: -23.42}
-  m_LocalScale: {x: 14.6400385, y: 9.508729, z: 2.3576114}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0.9, y: -1.71, z: -28.2}
+  m_LocalScale: {x: 13.43, y: 9.508729, z: 2.3576114}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 1145327543}
@@ -3648,6 +3648,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1797233328}
   - component: {fileID: 1797233327}
+  - component: {fileID: 1797233329}
   m_Layer: 0
   m_Name: GAME_MANAGER
   m_TagString: Untagged
@@ -3707,6 +3708,105 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1797233329
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1797233326}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1dfd367199f52c842b838332a8511afd, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  displayFont: {fileID: 12800000, guid: 69a7deb7378ba964d89ebd8a27f701a7, type: 3}
+  agencyLogo: {fileID: 2800000, guid: 44ca4022b14b68b4c82f0ddff49c53f0, type: 3}
+  agencyStartTitle: {fileID: 2800000, guid: c74bc144733712d42a00e7c2ccd54919, type: 3}
+  agencyCountdownBadge: {fileID: 2800000, guid: 9d20bd076533e14418c8640e5fc3463f, type: 3}
+  agencyResultTrophy: {fileID: 2800000, guid: 966f7042208848b4bbfe18251298a472, type: 3}
+  agencyWinnerBadge: {fileID: 2800000, guid: 778e21e2d715e4e4995fe4e4b9281507, type: 3}
+  agencyConfetti: {fileID: 2800000, guid: d17e82c4f790e6846949cafa1077c2b5, type: 3}
+  agencyCharacterLeft: {fileID: 2800000, guid: 3d6ff34e13bd8444c89062d1ef7bc831, type: 3}
+  agencyCharacterMidLeft: {fileID: 2800000, guid: 6c463993a6978ad4585787c911d4e67c, type: 3}
+  agencyCharacterMidRight: {fileID: 2800000, guid: f35f393ecb0f477439889714c5266250, type: 3}
+  agencyCharacterRight: {fileID: 2800000, guid: 452f71fbc86ee5045830d35b30fe4912, type: 3}
+  agencyOverlayAlpha: 1
+  labelScore: SCORE
+  labelBest: MY BEST
+  labelCombo: COMBO
+  labelReady: "\u96D9\u624B\u8209\u8D77\u4E26\u7DAD\u6301 1.5 \u79D2\u958B\u59CB"
+  labelFinal10: FINAL 10 SECONDS!
+  glowMaterial: {fileID: 0}
+  reactTexture: {fileID: 0}
+  glowIntensity: 3.56
+  popupGlowSize: 120
+  scoreX: 0.05
+  scoreY: 0.05
+  scoreBoxWidth: 220
+  scoreFontSize: 53
+  recordX: 0.871
+  recordY: 0.074
+  recordBoxWidth: 403
+  recordFontSize: 74
+  hudLabelFontSize: 15
+  logoX: 0.5
+  logoY: 0.079
+  logoWidth: 0.32
+  logoHeight: 0.1
+  startBtnX: 0.497
+  startBtnY: 0.5
+  startBtnWidth: 0.42
+  startBtnHeight: 0.22
+  charLeftX: 0.04
+  charLeftWidth: 0.22
+  charLeftHeight: 0.62
+  charMidLeftX: 0.2
+  charMidLeftWidth: 0.16
+  charMidLeftHeight: 0.48
+  charMidRightX: 0.791
+  charMidRightWidth: 0.16
+  charMidRightHeight: 0.48
+  charRightX: 0.96
+  charRightWidth: 0.26
+  charRightHeight: 0.72
+  promptBoxX: 0.497
+  promptBoxY: 0.593
+  promptBoxWidth: 0.503
+  promptBoxHeight: 0.203
+  promptFontSize: 68
+  promptEnFontSize: 50
+  countdownTimerY: 0.554
+  countdownTimerScale: 0.95
+  countdownNumFontSize: 150
+  readyTextY: 0.797
+  readyTextFontSize: 64
+  countdownMaxScale: 1.8
+  goDisplayDuration: 1
+  countdownWiggleAmount: 15
+  countdownWiggleSpeed: 45
+  comboTextY: 0.117
+  comboBaseFontSize: 76
+  comboPopStrength: 0.724
+  popupFontSize: 35
+  labelScoreCheck: SCORE CHECK
+  labelScoreCheckSub: "\u7E3D\u7D50\u6210\u7E3E\u4E2D..."
+  scoreCheckTitleY: 0.4
+  scoreCheckSubY: 0.56
+  scoreCheckFontSize: 90
+  scoreCheckSubFontSize: 32
+  scoreCheckColor: {r: 1, g: 1, b: 1, a: 1}
+  scoreCheckSubColor: {r: 1, g: 1, b: 1, a: 0.85}
+  scoreCheckFlyDuration: 0.55
+  scoreCheckOvershoot: 0.3
+  scoreCheckFlashStrength: 0.8
+  scoreCheckFlyFrom: 0
+  accentGold: {r: 0.9716981, g: 0.9412135, b: 0, a: 1}
+  accentGreen: {r: 0.2, g: 0.85, b: 0.4, a: 1}
+  accentRed: {r: 1, g: 0.3066038, b: 0.3066038, a: 1}
+  bgDark: {r: 0, g: 0, b: 0, a: 0.55}
+  timerNormal: {r: 0.2, g: 0.7, b: 1, a: 1}
+  timerUrgent: {r: 1, g: 0.20946634, b: 0.0990566, a: 1}
 --- !u!1001 &1809687582
 PrefabInstance:
   m_ObjectHideFlags: 0

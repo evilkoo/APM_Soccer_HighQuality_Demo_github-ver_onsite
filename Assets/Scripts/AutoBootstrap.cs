@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// Auto-wires the full penalty-kick goalkeeper demo at scene load.
-/// - Attaches GameManager / ScoreUI / SaveFX
+/// - Attaches GameManager / ScoreUI (SaveFX must be placed manually — never auto-generated)
 /// - Finds or creates PoseReceiver, applies first-time defaults (respects autoConfigured lock)
 /// - Fixes Hand_L/Hand_R tag + collider, applies first-time tuning (respects autoConfigured lock)
 /// - Creates NPC footballer at SpawnPoint
@@ -42,7 +42,6 @@ public static class AutoBootstrap
         var gameManager = EnsureComp<GameManager>(gmGo);
         if (gmGo.GetComponent<ScoreUI>() == null)
             Debug.LogError("[AutoBootstrap] 請手動將 ScoreUI 掛載到 GAME_MANAGER 上！");
-        EnsureComp<SaveFX>(gmGo);
         SetupGameManager(gameManager);
 
         // Use the already-existing PoseReceiver singleton first (it may live in

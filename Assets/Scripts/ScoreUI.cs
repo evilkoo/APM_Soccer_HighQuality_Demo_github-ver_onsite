@@ -143,10 +143,29 @@ public class ScoreUI : MonoBehaviour
     [SerializeField, Range(10, 100)] int popupFontSize = 35;
 
     // ──────────────────────────────────────────────────────────────
+    // Score Check Screen
+    // ──────────────────────────────────────────────────────────────
+    [Header("Score Check Screen")]
+    [SerializeField] string labelScoreCheck    = "SCORE CHECK";
+    [SerializeField] string labelScoreCheckSub = "總結成績中...";
+    [SerializeField, Range(0f, 1f)]   float scoreCheckTitleY      = 0.40f;
+    [SerializeField, Range(0f, 1f)]   float scoreCheckSubY        = 0.56f;
+    [SerializeField, Range(30, 200)]  int   scoreCheckFontSize    = 90;
+    [SerializeField, Range(10, 80)]   int   scoreCheckSubFontSize = 32;
+    public Color scoreCheckColor = Color.white;
+    public Color scoreCheckSubColor = new Color(1f, 1f, 1f, 0.85f);
+    [SerializeField, Range(0.2f, 1.5f)] float scoreCheckFlyDuration  = 0.55f;
+    [SerializeField, Range(0f, 1f)]     float scoreCheckOvershoot    = 0.30f;
+    [SerializeField, Range(0f, 1f)]     float scoreCheckFlashStrength = 0.80f;
+    public enum FlyFromDir { Right, Left, Top, Bottom }
+    [SerializeField] FlyFromDir scoreCheckFlyFrom = FlyFromDir.Right;
+
+    // ──────────────────────────────────────────────────────────────
     // 狀態轉換追蹤
     // ──────────────────────────────────────────────────────────────
     GameManager.State _prevState        = GameManager.State.AttractReady;
-    float _goStartTime       = -10f;
+    float _goStartTime            = -10f;
+    float _scoreCheckStartTime    = -10f;
     int   _lastCountdownNum  = -1;
     float _numPulseStartTime = -10f;
 
@@ -326,6 +345,8 @@ public class ScoreUI : MonoBehaviour
 
         if (_prevState == GameManager.State.Countdown && gm.state == GameManager.State.Playing)
             _goStartTime = Time.time;
+        if (_prevState != GameManager.State.ScoreCheck && gm.state == GameManager.State.ScoreCheck)
+            _scoreCheckStartTime = Time.time;
         _prevState = gm.state;
 
         switch (gm.state)
@@ -349,8 +370,7 @@ public class ScoreUI : MonoBehaviour
                 break;
 
             case GameManager.State.ScoreCheck:
-                GUI.Label(new Rect(0, H * 0.32f, W, 120), "SCORE CHECK", _big);
-                GUI.Label(new Rect(0, H * 0.46f, W, 80), "正在確認是否進入排行榜...", _med);
+                DrawScoreCheckOverlay(W, H);
                 break;
 
             case GameManager.State.NameInput:
@@ -487,6 +507,87 @@ public class ScoreUI : MonoBehaviour
             var st = Style((int)fs, FontStyle.Bold, TextAnchor.MiddleCenter,
                            new Color(f.color.r, f.color.g, f.color.b, alpha));
             GUI.Label(popRect, f.text, st);
+        }
+    }
+
+    // ──────────────────────────────────────────────────────────────
+    // Score Check — Motion Graphic 沖入效果
+    // ──────────────────────────────────────────────────────────────
+    void DrawScoreCheckOverlay(float W, float H)
+    {
+        float elapsed  = Mathf.Max(0f, Time.time - _scoreCheckStartTime);
+        float flyT     = Mathf.Clamp01(elapsed / scoreCheckFlyDuration);
+
+        // EaseOutBack：過衝再彈返
+        float s        = scoreCheckOvershoot + 1f;
+        float easedT   = flyT == 1f ? 1f :
+            1f + s * Mathf.Pow(flyT - 1f, 3f) + scoreCheckOvershoot * Mathf.Pow(flyT - 1f, 2f);
+        easedT         = Mathf.Clamp(easedT, -0.3f, 1.3f);
+
+        // 起始偏移（由螢幕外沖入）
+        float offX = 0f, offY = 0f;
+        switch (scoreCheckFlyFrom)
+        {
+            case FlyFromDir.Right:  offX =  W * (1f - easedT); break;
+            case FlyFromDir.Left:   offX = -W * (1f - easedT); break;
+            case FlyFromDir.Top:    offY = -H * (1f - easedT); break;
+            case FlyFromDir.Bottom: offY =  H * (1f - easedT); break;
+        }
+
+        // Overshoot 瞬間 scale（約 flyT 0.5~0.65 是 overshoot peak）
+        float scalePeak = Mathf.Clamp01((flyT - 0.45f) / 0.2f) *
+                          Mathf.Clamp01((0.8f - flyT)  / 0.15f);
+        float scaleMul  = 1f + scalePeak * 0.18f;
+
+        // Entry Flash：撞擊爆白（flyT ≈ 0.52~0.65）
+        float flashRaw  = Mathf.Clamp01((flyT - 0.50f) / 0.04f) *
+                          Mathf.Clamp01((0.65f - flyT)  / 0.13f);
+        float flashA    = flashRaw * scoreCheckFlashStrength;
+
+        // 主標題
+        int   titleFs   = Mathf.RoundToInt(scoreCheckFontSize * scaleMul);
+        float titleCy   = H * scoreCheckTitleY;
+        Color titleCol  = Color.Lerp(scoreCheckColor, Color.white, flashA);
+        titleCol.a      = scoreCheckColor.a + flashA * 0.5f;
+
+        // 副標題：延遲 0.15s 淡入
+        float subElapsed = Mathf.Max(0f, elapsed - 0.15f);
+        float subAlpha   = Mathf.Clamp01(subElapsed / 0.3f);
+        float subOffY    = (1f - subAlpha) * 18f;
+
+        // ── 背景半透明條 ──
+        float stripH = titleFs * 2.2f;
+        GUI.DrawTexture(new Rect(0, titleCy + offY - stripH * 0.35f, W, stripH), _bgTex);
+
+        // ── 主標題（帶位移 + scale pivot 中央）──
+        Matrix4x4 oldMatrix = GUI.matrix;
+        float pivotX = W * 0.5f;
+        float pivotY = titleCy + offY;
+        GUIUtility.ScaleAroundPivot(new Vector2(scaleMul, scaleMul), new Vector2(pivotX, pivotY));
+        GUI.Label(
+            new Rect(offX, titleCy + offY - titleFs * 0.8f, W, titleFs * 1.6f),
+            labelScoreCheck,
+            Style(titleFs, FontStyle.Bold, TextAnchor.MiddleCenter, titleCol));
+        GUI.matrix = oldMatrix;
+
+        // ── 副標題 ──
+        if (subAlpha > 0f)
+        {
+            Color sc = scoreCheckSubColor;
+            sc.a *= subAlpha;
+            GUI.Label(
+                new Rect(0, H * scoreCheckSubY + subOffY, W, scoreCheckSubFontSize * 1.8f),
+                labelScoreCheckSub,
+                Style(scoreCheckSubFontSize, FontStyle.Bold, TextAnchor.MiddleCenter, sc));
+        }
+
+        // ── 爆白閃光蓋層 ──
+        if (flashA > 0.01f)
+        {
+            var old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, flashA * 0.55f);
+            GUI.DrawTexture(new Rect(0, 0, W, H), _whiteTex);
+            GUI.color = old;
         }
     }
 

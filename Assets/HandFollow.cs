@@ -106,6 +106,14 @@ public class HandFollow : MonoBehaviour
     [Tooltip("FORCE mouse control even if Kinect/Pose is detected. Useful for testing hit detection without standing up.")]
     public bool forceMouseControl = false;
 
+    [Header("Visual Tuning (Mesh Offset)")]
+    [Tooltip("手動修正模型 Pivot 偏移（Z 軸 = 深度）。用於對齊新 GLB 模型。")]
+    [SerializeField] Vector3 visualPositionOffset = Vector3.zero;
+    [Tooltip("手動修正模型轉向（疊加在速度 tilt 之上）。")]
+    [SerializeField] Vector3 visualRotationOffset = Vector3.zero;
+    [Tooltip("追蹤位移乘數。>1 = 移動範圍放大；<1 = 縮小。新模型 pivot 偏移時用嚟校正。")]
+    [SerializeField, Range(0.1f, 5f)] float trackingRangeMultiplier = 1.0f;
+
     // ── Runtime ──────────────────────────────────────────────────────
     Camera     _cam;
     Vector3    _prevPos;
@@ -114,6 +122,7 @@ public class HandFollow : MonoBehaviour
     Quaternion _gloveBase = Quaternion.identity;   // child local base
     Quaternion _parentBase = Quaternion.identity;  // parent world base (scene-authored)
     Vector3    _initialWorldScale = Vector3.one;
+    Vector3    _childBasePos = Vector3.zero;        // child local position at Start (visual offset base)
     bool       _baseReady;
 
     // PlayerPrefs (shared, both hands use the same rotation + per-hand scale)
@@ -133,7 +142,11 @@ public class HandFollow : MonoBehaviour
         // Capture scene-authored transform so runtime motion preserves authored glove sizing.
         _parentBase = transform.rotation;
         _initialWorldScale = transform.lossyScale;
-        if (transform.childCount > 0) _gloveBase = transform.GetChild(0).localRotation;
+        if (transform.childCount > 0)
+        {
+            _gloveBase    = transform.GetChild(0).localRotation;
+            _childBasePos = transform.GetChild(0).localPosition;
+        }
 
         HideParentMesh();
 
@@ -451,6 +464,15 @@ public class HandFollow : MonoBehaviour
                     target += toCam * goalFrontOffset;
             }
 
+            // trackingRangeMultiplier: scale displacement from goal center (X/Y only; Z = depth stays via goalFrontOffset)
+            if (Mathf.Abs(trackingRangeMultiplier - 1f) > 0.001f)
+            {
+                Vector3 disp = target - goalCenter.position;
+                disp.x *= trackingRangeMultiplier;
+                disp.y *= trackingRangeMultiplier;
+                target = goalCenter.position + disp;
+            }
+
             transform.position = target;
         }
         else
@@ -507,9 +529,14 @@ public class HandFollow : MonoBehaviour
         if (!float.IsFinite(_currentTilt.z)) _currentTilt.z = 0f;
         if (!float.IsFinite(_currentRoll)) _currentRoll = 0f;
 
-        // Child: scene-authored base + velocity tilt. Tilt is small, applied in local frame.
-        transform.GetChild(0).localRotation =
-            _gloveBase * Quaternion.Euler(_currentTilt.x, 0f, _currentTilt.z);
+        // Child: scene-authored base + velocity tilt + visual rotation offset.
+        var gloveChild = transform.GetChild(0);
+        gloveChild.localRotation =
+            _gloveBase * Quaternion.Euler(_currentTilt.x, 0f, _currentTilt.z)
+            * Quaternion.Euler(visualRotationOffset);
+
+        // Apply visual position offset on top of scene-authored child base position.
+        gloveChild.localPosition = _childBasePos + visualPositionOffset;
 
         // Parent: scene-authored base, then roll AROUND camera-forward so it reads as
         // clockwise/anti-clockwise turn on screen regardless of model internal axes.
@@ -531,4 +558,47 @@ public class HandFollow : MonoBehaviour
             Debug.Log("[HandFollow] Cache cleared — press Stop then Play to re-detect.");
         }
     }
+
+    // ── Editor Tools: Right-click HandFollow component in Inspector ────
+#if UNITY_EDITOR
+    [ContextMenu("↺ 0. 重置手套 Transform (Reset Glove)")]
+    void ResetGloveTransform()
+    {
+        if (transform.childCount == 0) { Debug.LogWarning("[HandFollow] No child found."); return; }
+        var glove = transform.GetChild(0);
+        UnityEditor.Undo.RecordObject(glove, "Reset Glove Transform");
+        glove.localPosition = Vector3.zero;
+        glove.localRotation = Quaternion.identity;
+        UnityEditor.EditorUtility.SetDirty(glove);
+        Debug.Log($"[HandFollow {side}] Glove transform reset to zero.");
+    }
+
+    [ContextMenu("✨ 1. 自動置中模型 (Auto Center Mesh)")]
+    void AutoCenterMesh()
+    {
+        if (transform.childCount == 0) { Debug.LogWarning("[HandFollow] No child found."); return; }
+        var glove = transform.GetChild(0);
+        var renderer = glove.GetComponentInChildren<Renderer>();
+        if (renderer == null) { Debug.LogWarning("[HandFollow] No Renderer found in child."); return; }
+        UnityEditor.Undo.RecordObject(glove, "Auto Center Glove Mesh");
+        // Convert world-space bounds center → parent local space
+        // InverseTransformPoint handles Scale.X=-1 on mirrored left hand correctly
+        Vector3 worldCenter = renderer.bounds.center;
+        Vector3 localCenter = transform.InverseTransformPoint(worldCenter);
+        glove.localPosition -= localCenter;
+        UnityEditor.EditorUtility.SetDirty(glove);
+        Debug.Log($"[HandFollow {side}] Auto-centered. Offset applied: {-localCenter}");
+    }
+
+    [ContextMenu("🔄 2. 旋轉手套 +90° Y (Rotate 90)")]
+    void AutoRotate90()
+    {
+        if (transform.childCount == 0) { Debug.LogWarning("[HandFollow] No child found."); return; }
+        var glove = transform.GetChild(0);
+        UnityEditor.Undo.RecordObject(glove, "Rotate Glove 90");
+        glove.localEulerAngles += new Vector3(0f, 90f, 0f);
+        UnityEditor.EditorUtility.SetDirty(glove);
+        Debug.Log($"[HandFollow {side}] Rotated +90° Y. Current localEulerAngles: {glove.localEulerAngles}");
+    }
+#endif
 }

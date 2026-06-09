@@ -205,37 +205,37 @@ public static class AutoBootstrap
         Debug.Log($"[AutoBootstrap] Hand wired: {go.name} (side={hf.side}, play={hf.playWidth:0.##}x{hf.playHeight:0.##}, offset={hf.goalFrontOffset:0.##})");
     }
 
-    // ── 3. NPC footballer ──────────────────────────────────────────────
+    // ── 3. BallShooter wiring ──────────────────────────────────────────
+    // 【重要】此方法不再自動創建任何 NPC GameObject。
+    // 3D ShooterNPC 已被 2D NpcKickerSprite (NPC_Kicker) 取代。
+    // Hierarchy 中物件的啟用/停用狀態完全由設計師手動控制，代碼不得干涉。
     static void SetupNPC()
     {
-        if (Object.FindObjectOfType<NpcFootballer>() != null) return;
-
-        var sp = GameObject.Find("SpawnPoint") ?? GameObject.Find("START_HERE");
-        Vector3 npcPos = sp != null ? sp.transform.position : new Vector3(0, 0, 11f);
-
-        var npcGo = new GameObject("ShooterNPC");
-        npcGo.transform.position = npcPos;
-        npcGo.transform.rotation = Quaternion.LookRotation(Vector3.back);
-        npcGo.AddComponent<NpcFootballer>();
-        
-        // Make it visible in Editor so it can be saved in the scene if needed
-        npcGo.hideFlags = HideFlags.None;
-
         var shooter = Object.FindObjectOfType<BallShooter>();
-        if (shooter != null)
+        if (shooter == null)
         {
-            SetupBallShooter(shooter);
-
-            var footProxy = new GameObject("NpcFoot_Proxy").transform;
-            footProxy.SetParent(npcGo.transform, false);
-            footProxy.localPosition = new Vector3(0.16f, -0.8f, 0.15f);
-            shooter.spawnPoint = footProxy;
-
-            var goal = GameObject.Find("GOAL_HERE") ?? GameObject.Find("GOAL_CENTER") ?? GameObject.Find("GoalCenter");
-            if (goal != null) shooter.goalCenter = goal.transform;
+            Debug.LogWarning("[AutoBootstrap] BallShooter not found in scene — skipping NPC wiring.");
+            return;
         }
 
-        Debug.Log("[AutoBootstrap] NPC Footballer created at " + npcPos);
+        SetupBallShooter(shooter);
+
+        // Wire goalCenter if not already assigned in scene
+        if (shooter.goalCenter == null)
+        {
+            var goal = GameObject.Find("GOAL_HERE") ?? GameObject.Find("GOAL_CENTER") ?? GameObject.Find("GoalCenter");
+            if (goal != null)
+            {
+                shooter.goalCenter = goal.transform;
+                Debug.Log($"[AutoBootstrap] BallShooter.goalCenter wired to '{goal.name}'.");
+            }
+            else
+            {
+                Debug.LogWarning("[AutoBootstrap] BallShooter.goalCenter not assigned and no GOAL_HERE/GOAL_CENTER found.");
+            }
+        }
+
+        Debug.Log("[AutoBootstrap] BallShooter wired (no NPC auto-creation — NPC_Kicker is in scene).");
     }
 
     static void SetupBallShooter(BallShooter shooter)

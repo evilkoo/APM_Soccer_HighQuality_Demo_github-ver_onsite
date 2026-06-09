@@ -75,6 +75,10 @@ public class BallShooter : MonoBehaviour
     [Tooltip("Visualize origin, goal, and target in Scene view.")]
     public bool debugGizmos = true;
 
+    [Header("2D Sprite Kicker (optional)")]
+    [Tooltip("Assign NPC_Kicker GameObject. If set, ball spawns on impactFrame instead of timed delay.")]
+    public NpcKickerSprite spriteKicker;
+
     NpcFootballer _npc;
     float _nextFire = 2.5f;
 
@@ -125,14 +129,7 @@ public class BallShooter : MonoBehaviour
 
     IEnumerator KickAndFire(float flightTime)
     {
-        // 1. NPC wind-up animation
-        if (_npc != null) _npc.TriggerKick(flightTime * 0.7f);
-
-        // Wait for wind-up phase (about 30% of anim)
-        yield return new WaitForSeconds(flightTime * 0.21f);
-
-        // 2. Spawn ball at NPC foot — with lateral + depth spread so shots come from varied angles.
-        //    Tutorial ball comes straight from the centre (flow Part 4) so it reads clearly.
+        // ── Pre-calculate all shot parameters ────────────────────────────
         Vector3 baseOrigin = (_npc != null) ? _npc.FootWorldPos
                            : (spawnPoint != null ? spawnPoint.position : transform.position);
         float spreadXNow = (GameManager.Instance != null && GameManager.Instance.CurrentPhase() == GameManager.PlayPhase.Tutorial)
@@ -145,11 +142,9 @@ public class BallShooter : MonoBehaviour
         var phase = GameManager.Instance != null ? GameManager.Instance.CurrentPhase()
                                                   : GameManager.PlayPhase.BasicRally;
         bool isTutorial = phase == GameManager.PlayPhase.Tutorial;
-        // Advanced phase onward unlocks high/low/diagonal variation shots.
         bool allowVariationShots = phase != GameManager.PlayPhase.Tutorial
                                  && phase != GameManager.PlayPhase.BasicRally;
 
-        // 3. Pick shot type (chip / driver / normal) — modifies flight time & height bias
         float roll = Random.value;
         ShotType shot = ShotType.Normal;
         if (allowVariationShots)
@@ -162,38 +157,31 @@ public class BallShooter : MonoBehaviour
         float yMin = goalMinH, yMax = goalMaxH;
         switch (shot)
         {
-            case ShotType.Chip:   shotFlightTime *= 1.35f; yMin = goalMaxH * 0.6f; yMax = goalMaxH;        break;
+            case ShotType.Chip:   shotFlightTime *= 1.35f; yMin = goalMaxH * 0.6f; yMax = goalMaxH;         break;
             case ShotType.Driver: shotFlightTime *= 0.75f; yMin = goalMinH;        yMax = goalMaxH * 0.55f; break;
         }
 
-        // 4. Randomise target — weighted toward corners for dramatic saves
         Vector3 baseTarget = (goalCenter != null)
             ? goalCenter.position
             : transform.position + Vector3.forward * 12f;
-
-        // Align lateral centre to camera so visual "middle of screen" = target centre.
-        // Fixes cases where GOAL_HERE is sitting off the camera's X axis.
         if (alignTargetToCamera && Camera.main != null)
             baseTarget.x = Camera.main.transform.position.x;
 
         float tx, ty;
         if (isTutorial)
         {
-            // Flow Part 4: slow ball, straight middle, easy first save.
             tx = Random.Range(-0.4f, 0.4f);
             ty = Mathf.Lerp(yMin, yMax, 0.45f);
         }
         else if (phase == GameManager.PlayPhase.BasicRally)
         {
-            // Flow Part 5: ball comes from left / centre / right at medium height.
-            int lane = Random.Range(0, 3); // 0=left, 1=centre, 2=right
+            int lane = Random.Range(0, 3);
             float laneX = lane == 0 ? -goalHalfW * 0.7f : lane == 2 ? goalHalfW * 0.7f : 0f;
             tx = laneX + Random.Range(-0.4f, 0.4f);
             ty = Mathf.Lerp(yMin, yMax, Random.Range(0.3f, 0.7f));
         }
         else if (allowVariationShots && Random.value < cornerShotChance)
         {
-            // Pick a corner, then fuzz slightly so it isn't the exact same pixel
             float cornerX = (Random.value < 0.5f ? -1f : 1f) * goalHalfW * cornerBias;
             float cornerY = (Random.value < 0.5f ? yMin : yMax);
             tx = cornerX + Random.Range(-0.3f, 0.3f);
@@ -205,66 +193,80 @@ public class BallShooter : MonoBehaviour
             ty = Random.Range(yMin, yMax);
         }
         Vector3 target = new Vector3(baseTarget.x + tx, baseTarget.y + ty, baseTarget.z);
-
-        // 5. Calculate arc velocity
-        Vector3 vel = CalcArcVelocity(origin, target, shotFlightTime);
-
-        // 5. Choose ball kind (driven by current play phase)
+        Vector3 vel  = CalcArcVelocity(origin, target, shotFlightTime);
         BallKind kind = ChooseKind(phase);
 
-        // 6. Instantiate
-        if (ballPrefab == null) yield break;
-        GameObject go = Instantiate(ballPrefab, origin, Quaternion.identity);
-        go.transform.localScale = Vector3.one * 0.45f; // normalise size
-
-        // Tint by kind
-        Color tint = kind == BallKind.Gold  ? new Color(1f,  0.82f, 0.2f) :
-                     kind == BallKind.Spin  ? new Color(0.3f, 0.7f, 1.0f) :
-                                              Color.white;
-        foreach (var mr in go.GetComponentsInChildren<MeshRenderer>())
-            if (mr.material != null) mr.material.color = tint;
-
-        // Ensure Ball.cs
-        var ball = go.GetComponent<Ball>() ?? go.AddComponent<Ball>();
-        ball.kind = kind;
-
-        // Physics
-        var rb = go.GetComponent<Rigidbody>() ?? go.AddComponent<Rigidbody>();
-        rb.isKinematic = false;
-        rb.useGravity  = true;
-        rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
-        rb.velocity = vel;
-
-        if (kind == BallKind.Spin)
+        // ── Local spawn function (called either by impact callback or timed delay) ──
+        void DoSpawn()
         {
-            float side = Random.value < 0.5f ? 1f : -1f;
-            // Vary curve strength so some spin balls bend hard, others gently
-            float strength = Random.Range(5f, 11f);
-            go.AddComponent<SpinCurver>().sideForce = side * strength;
-        }
-
-        // Ensure collider: strip any non-convex MeshCollider (incompatible with non-kinematic
-        // Rigidbody since Unity 5) and force a clean SphereCollider for stable ball physics.
-        foreach (var col in go.GetComponentsInChildren<Collider>())
-        {
-            if (col is MeshCollider mc)
+            if (ballPrefab == null)
             {
-                // Either fix it (convex) or destroy. Destroy is safer for arbitrary ball meshes.
-                Object.Destroy(mc);
+                Debug.LogWarning("[BallShooter] ballPrefab 未設定！請將 football_ball.prefab 拖入 BallShooter.ballPrefab。");
+                return;
             }
+            GameObject go = Instantiate(ballPrefab, origin, Quaternion.identity);
+            go.transform.localScale = Vector3.one * 0.45f;
+
+            // 【重要】Normal 球保留 prefab 原本 material（有 texture）
+            // 只有 Gold / Spin 特殊球才覆蓋顏色 tint
+            if (kind == BallKind.Gold || kind == BallKind.Spin)
+            {
+                Color tint = kind == BallKind.Gold ? new Color(1f, 0.82f, 0.2f)
+                                                   : new Color(0.3f, 0.7f, 1.0f);
+                foreach (var mr in go.GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (mr.material == null)
+                    {
+                        Debug.LogWarning($"[BallShooter] Spawned ball child '{mr.gameObject.name}' has null material — 請確認 ballPrefab 材質設定正確。");
+                        continue;
+                    }
+                    mr.material.color = tint;
+                }
+            }
+
+            var ball = go.GetComponent<Ball>() ?? go.AddComponent<Ball>();
+            ball.kind = kind;
+
+            var rb = go.GetComponent<Rigidbody>() ?? go.AddComponent<Rigidbody>();
+            rb.isKinematic = false;
+            rb.useGravity  = true;
+            rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
+            rb.velocity = vel;
+
+            if (kind == BallKind.Spin)
+            {
+                float spinSide = Random.value < 0.5f ? 1f : -1f;
+                float strength = Random.Range(5f, 11f);
+                go.AddComponent<SpinCurver>().sideForce = spinSide * strength;
+            }
+
+            foreach (var col in go.GetComponentsInChildren<Collider>())
+                if (col is MeshCollider mc) Object.Destroy(mc);
+
+            var ballCol = go.GetComponent<SphereCollider>();
+            if (ballCol == null) ballCol = go.AddComponent<SphereCollider>();
+            ballCol.radius    = 0.5f;
+            ballCol.isTrigger = false;
+
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            go.AddComponent<BallShadow>();
+            Destroy(go, 6f);
         }
-        var ballCol = go.GetComponent<SphereCollider>();
-        if (ballCol == null) ballCol = go.AddComponent<SphereCollider>();
-        ballCol.radius    = 0.5f;
-        ballCol.isTrigger = false;
 
-        // Anti-Tunneling: Force Continuous Dynamic collision detection
-        rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
-
-        // Ground shadow
-        go.AddComponent<BallShadow>();
-
-        Destroy(go, 6f);
+        // ── Trigger NPC animation and fire ball ──────────────────────────
+        if (spriteKicker != null)
+        {
+            // 2D Sprite kicker: ball spawns exactly at impactFrame
+            spriteKicker.PlayKick(DoSpawn);
+            yield break;                // DoSpawn is fired by animation callback
+        }
+        else
+        {
+            // Legacy 3D NPC path: wind-up then timed spawn
+            if (_npc != null) _npc.TriggerKick(flightTime * 0.7f);
+            yield return new WaitForSeconds(flightTime * 0.21f);
+            DoSpawn();
+        }
     }
 
     // ─── Physics helpers ──────────────────────

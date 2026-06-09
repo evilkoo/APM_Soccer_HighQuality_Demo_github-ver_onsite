@@ -161,6 +161,33 @@ public class ScoreUI : MonoBehaviour
     [SerializeField] FlyFromDir scoreCheckFlyFrom = FlyFromDir.Right;
 
     // ──────────────────────────────────────────────────────────────
+    // 結算畫面 Layout
+    // ──────────────────────────────────────────────────────────────
+    [Space(10)]
+    [Header("=== AGENCY RESULT SCREEN (結算畫面) ===")]
+
+    [Header("1. Background Box (半透明底框)")]
+    [SerializeField, Range(0.1f, 1.5f)] float resultBoxWidthMultiplier  = 0.62f;
+    [SerializeField, Range(0.1f, 1.5f)] float resultBoxHeightMultiplier = 0.72f;
+    [SerializeField] Color resultBoxColor = new Color(0f, 0f, 0f, 0.6f);
+
+    [Header("2. Trophy Graphic (獎盃圖案)")]
+    [SerializeField, Range(0f, 1f)]   float resultTrophyX     = 0.5f;
+    [SerializeField, Range(0f, 1f)]   float resultTrophyY     = 0.3f;
+    [SerializeField, Range(0.1f, 3f)] float resultTrophyScale = 1.0f;
+
+    [Header("3. Typography (字體大小與顏色)")]
+    [SerializeField] Color resultMainScoreColor = Color.white;
+    [SerializeField, Range(20, 150)] int resultMainScoreFontSize = 70;
+    [SerializeField] Color resultSubTextColor = new Color(0.8f, 0.8f, 0.8f, 1f);
+    [SerializeField, Range(10, 100)] int resultSubTextFontSize = 35;
+
+    [Header("4. Layout Spacing (排版間距)")]
+    [SerializeField, Range(0f, 1f)]   float resultTextStartY      = 0.5f;
+    [SerializeField, Range(10f, 150f)] float resultTextLineSpacing = 60f;
+    [SerializeField, Range(0f, 1f)]   float resultPromptY         = 0.85f;
+
+    // ──────────────────────────────────────────────────────────────
     // 狀態轉換追蹤
     // ──────────────────────────────────────────────────────────────
     GameManager.State _prevState        = GameManager.State.AttractReady;
@@ -790,43 +817,84 @@ public class ScoreUI : MonoBehaviour
     }
 
     // ──────────────────────────────────────────────────────────────
-    // End Card
+    // End Card  (參數化 Layout v2)
     // ──────────────────────────────────────────────────────────────
     void DrawEndCard(GameManager gm)
     {
         float W = Screen.width, H = Screen.height;
+
+        // ── 1. confetti 全屏背景 ──────────────────────────────────
         DrawAgencyFullScreen(agencyConfetti, 0f, 0f, W, H, ScaleMode.ScaleAndCrop, 0.9f, 0.22f);
-        float cW = W * 0.62f, cH = H * 0.68f;
-        float cX = (W - cW) * 0.5f, cY = (H - cH) * 0.5f;
-        GUI.DrawTexture(new Rect(cX, cY, cW, cH), _bgTex);
 
-        float y = cY + 20;
-        DrawAgencyCentered(agencyResultTrophy, W * 0.5f, H * 0.48f, W * 0.24f, H * 0.34f, 1f);
-        DrawAgencyCentered(agencyWinnerBadge,  W * 0.5f, H * 0.22f, W * 0.34f, H * 0.13f, 1f);
-        GUI.Label(new Rect(cX, y, cW, 50),  "FULL TIME", _med);  y += 50;
-        GUI.Label(new Rect(cX, y, cW, 200), gm.Grade(), _huge);  y += 180;
-        GUI.Label(new Rect(cX, y, cW, 50),  $"總分 Score: {gm.score}", _big); y += 50;
-        GUI.Label(new Rect(cX, y, cW, 40),
-            $"擋到 {gm.saves}  |  漏波 {gm.misses}  |  最長 Combo ×{gm.maxCombo}", _med); y += 50;
-        GUI.Label(new Rect(cX, y, cW, 40),
-            $"本局排名 Ranking: #1 / Top 10", _med); y += 50;
+        // ── 2. 半透明底框（用 resultBoxColor 控制顏色/透明度）────────
+        float cW = W * resultBoxWidthMultiplier;
+        float cH = H * resultBoxHeightMultiplier;
+        float cX = (W - cW) * 0.5f;
+        float cY = (H - cH) * 0.5f;
+        var   oldGuiColor = GUI.color;
+        GUI.color = resultBoxColor;
+        GUI.DrawTexture(new Rect(cX, cY, cW, cH), _whiteTex);
+        GUI.color = oldGuiColor;
 
+        // ── 3. 獎盃 + 徽章（resultTrophyX / Y / Scale）──────────────
+        float trophyW  = W * 0.24f * resultTrophyScale;
+        float trophyH  = H * 0.34f * resultTrophyScale;
+        float badgeW   = W * 0.34f * resultTrophyScale;
+        float badgeH   = H * 0.13f * resultTrophyScale;
+        float trophyCx = W * resultTrophyX;
+        float trophyCy = H * resultTrophyY;
+        DrawAgencyCentered(agencyResultTrophy, trophyCx, trophyCy,                   trophyW, trophyH, 1f);
+        DrawAgencyCentered(agencyWinnerBadge,  trophyCx, trophyCy - trophyH * 0.62f, badgeW,  badgeH,  1f);
+
+        // ── 4. 文字區（resultTextStartY 起，每行 += resultTextLineSpacing）──
+        float ty = H * resultTextStartY;
+        float sp = resultTextLineSpacing;
+
+        // "FULL TIME" — 主色
+        var stMain = Style(resultSubTextFontSize, FontStyle.Bold, TextAnchor.MiddleCenter, resultMainScoreColor);
+        GUI.Label(new Rect(cX, ty, cW, sp), "FULL TIME", stMain);
+        ty += sp;
+
+        // Grade 大字 — 保持金色 accentGold
+        var stGrade = Style(resultMainScoreFontSize + 30, FontStyle.Bold, TextAnchor.MiddleCenter, accentGold);
+        float gradeH = (resultMainScoreFontSize + 30) * 1.5f;
+        GUI.Label(new Rect(cX, ty, cW, gradeH), gm.Grade(), stGrade);
+        ty += gradeH * 0.85f;
+
+        // 總分 — 主色
+        var stScore = Style(resultMainScoreFontSize, FontStyle.Bold, TextAnchor.MiddleCenter, resultMainScoreColor);
+        GUI.Label(new Rect(cX, ty, cW, sp), $"總分 Score: {gm.score}", stScore);
+        ty += sp;
+
+        // 擋/漏/Combo 細節 — 副色
+        var stSub = Style(resultSubTextFontSize, FontStyle.Bold, TextAnchor.MiddleCenter, resultSubTextColor);
+        GUI.Label(new Rect(cX, ty, cW, sp),
+            $"擋到 {gm.saves}  |  漏波 {gm.misses}  |  最長 Combo ×{gm.maxCombo}", stSub);
+        ty += sp;
+
+        // 排名 — 主色
+        GUI.Label(new Rect(cX, ty, cW, sp), "本局排名 Ranking: #1 / Top 10", stScore);
+        ty += sp;
+
+        // 拍照倒數 — 純數字
         float remainingResultTime = Mathf.Max(0f, gm.resultShowDuration - (Time.time - gm._resultStartedAt));
-        GUI.Label(new Rect(cX, y, cW, 30),
-            $"拍照留念 Photo Time: {Mathf.CeilToInt(remainingResultTime)}s", _small); y += 40;
+        var stTiny = Style(resultSubTextFontSize - 6, FontStyle.Normal, TextAnchor.MiddleCenter,
+                           new Color(resultSubTextColor.r, resultSubTextColor.g, resultSubTextColor.b, 0.75f));
+        GUI.Label(new Rect(cX, ty, cW, sp), $"{Mathf.CeilToInt(remainingResultTime)}", stTiny);
+
+        // ── 5. 底部提示/進度條（固定在 resultPromptY）──────────────
+        float promptY = H * resultPromptY;
 
         if (gm.allowResultHandsUpRestart)
         {
             float barW = cW * 0.62f;
             float barH = 24f;
             float barX = cX + (cW - barW) * 0.5f;
-            float barY = y;
             float pct  = Mathf.Clamp01(gm.resultRestartProgress01);
             Color fillCol = gm.isReadyPoseActive ? accentGreen : new Color(0.55f, 0.55f, 0.55f);
             _readyFillTex.SetPixel(0, 0, fillCol); _readyFillTex.Apply();
-            GUI.DrawTexture(new Rect(barX, barY, barW, barH), _readyBgTex);
-            GUI.DrawTexture(new Rect(barX, barY, barW * pct, barH), _readyFillTex);
-            y += barH + 8;
+            GUI.DrawTexture(new Rect(barX, promptY, barW, barH), _readyBgTex);
+            GUI.DrawTexture(new Rect(barX, promptY, barW * pct, barH), _readyFillTex);
 
             string prompt;
             if (!gm.isResultRestartArmed)
@@ -835,12 +903,12 @@ public class ScoreUI : MonoBehaviour
                 prompt = $"下一位玩家準備中 {gm.resultRestartProgress01 * gm.readyHoldDuration:0.0} / {gm.readyHoldDuration:0.0}s";
             else
                 prompt = "下一位玩家：雙手舉起並維持開始  /  Next player: raise both hands to start";
-            GUI.Label(new Rect(cX, y, cW, 34), prompt, _small);
+            GUI.Label(new Rect(cX, promptY + barH + 4f, cW, 34), prompt, stTiny);
         }
         else
         {
-            GUI.Label(new Rect(cX, y, cW, 34),
-                "按 SPACE 再玩  /  Press SPACE to play again", _small);
+            GUI.Label(new Rect(cX, promptY, cW, 34),
+                "按 SPACE 再玩  /  Press SPACE to play again", stTiny);
         }
     }
 

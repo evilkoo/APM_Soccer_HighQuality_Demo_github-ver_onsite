@@ -1,0 +1,1038 @@
+fileFormatVersion: 2
+guid: 8a1a2431e8a5f2145a3497dae70f51dd
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 0
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 3
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 3
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: bbfa70cf23778d349b295846df9facec
+      internalID: -1054952467
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_1
+      rect:
+        serializedVersion: 2
+        x: 196
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1c9cfa9077de18841bbee57b5a64c742
+      internalID: 1627880002
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_2
+      rect:
+        serializedVersion: 2
+        x: 392
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 95c629f53c8e6d54586612360f95a454
+      internalID: -1741757569
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_3
+      rect:
+        serializedVersion: 2
+        x: 588
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6cc87e19730af684aa743f716fb95b11
+      internalID: -524658955
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_4
+      rect:
+        serializedVersion: 2
+        x: 784
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 36d21d3cd7eb610488f90173d2b45f0f
+      internalID: -952073505
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_5
+      rect:
+        serializedVersion: 2
+        x: 980
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 27446ba1dae95f54dbc337f9cbb9cada
+      internalID: -1988736526
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_6
+      rect:
+        serializedVersion: 2
+        x: 1176
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 7a1566de8fed9164d81a0bfe5271c3a2
+      internalID: -5052921
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_7
+      rect:
+        serializedVersion: 2
+        x: 1372
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: be2339c440a04bd41b3c5bfab53826ff
+      internalID: -961341283
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_8
+      rect:
+        serializedVersion: 2
+        x: 1568
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6ee9186dff3b7e84393312762014b1b1
+      internalID: 828068788
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_9
+      rect:
+        serializedVersion: 2
+        x: 1764
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 35466d4688ee15146b02139b19752f02
+      internalID: 93047120
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_10
+      rect:
+        serializedVersion: 2
+        x: 1960
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 266dee5684e73e04da8cb2285bc015cc
+      internalID: 1732279630
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_11
+      rect:
+        serializedVersion: 2
+        x: 2156
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f2c590bb0ed2bf441912e9e53c2fe195
+      internalID: 228338045
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_12
+      rect:
+        serializedVersion: 2
+        x: 2352
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d457ee01090976f4cb864242efa26851
+      internalID: -1230430789
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_13
+      rect:
+        serializedVersion: 2
+        x: 2548
+        y: 530.6666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b2d1bc994668cdc48bfc48f8ba10a6db
+      internalID: -936991456
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_14
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: aae76c6d49f8abf4cbd07d008a4e9e48
+      internalID: 2089756594
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_15
+      rect:
+        serializedVersion: 2
+        x: 196
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: cdc052e222d08d34a940c5af4ffa09b1
+      internalID: -2105947448
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_16
+      rect:
+        serializedVersion: 2
+        x: 392
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2a2c80619fe6a114aa32f0c3b749620f
+      internalID: 1162700690
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_17
+      rect:
+        serializedVersion: 2
+        x: 588
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a7002132a772df548ad19babacbd6cfe
+      internalID: 2014541770
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_18
+      rect:
+        serializedVersion: 2
+        x: 784
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a792e86cff331e043adc37881311dff3
+      internalID: 2027961587
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_19
+      rect:
+        serializedVersion: 2
+        x: 980
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 62675b100ff8ac94990849e2e32cfb96
+      internalID: -1061742803
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_20
+      rect:
+        serializedVersion: 2
+        x: 1176
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: c0271872a9bb0654d96491805f679bf4
+      internalID: -517040190
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_21
+      rect:
+        serializedVersion: 2
+        x: 1372
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 199a8225abe4e624e9ac10f67453f43f
+      internalID: -731494362
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_22
+      rect:
+        serializedVersion: 2
+        x: 1568
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8c135685489a83944bd19f73c36ee8e8
+      internalID: -717111468
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_23
+      rect:
+        serializedVersion: 2
+        x: 1764
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e38af20be7612ab438d998b5363cb3bd
+      internalID: -693133476
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_24
+      rect:
+        serializedVersion: 2
+        x: 1960
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d1a3c54adbf4e0747a613aeadf1bcc09
+      internalID: 1909958346
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_25
+      rect:
+        serializedVersion: 2
+        x: 2156
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: ae668606b6dd5d443af324669adee24a
+      internalID: 18464887
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_26
+      rect:
+        serializedVersion: 2
+        x: 2352
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: feaf73ed3b916d348a9987435123a741
+      internalID: 91811853
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_27
+      rect:
+        serializedVersion: 2
+        x: 2548
+        y: 265.66666
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 936835cc1398c8f4ea8b23b507adb8e9
+      internalID: 558266770
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_28
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: af40e8c3050682849b7628943e42db33
+      internalID: -889905020
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_29
+      rect:
+        serializedVersion: 2
+        x: 196
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: d5e838ae695c8214f901ca708c3548e1
+      internalID: -1094801660
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_30
+      rect:
+        serializedVersion: 2
+        x: 392
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 92ea80701beada7479ab776ac1bc0d15
+      internalID: 700926203
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_31
+      rect:
+        serializedVersion: 2
+        x: 588
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8d415f0dafb3bd348a03a5fcdf44ff6b
+      internalID: -906913545
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_32
+      rect:
+        serializedVersion: 2
+        x: 784
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1ec7ecbb5f3934148923b855ed58e275
+      internalID: -870116354
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_33
+      rect:
+        serializedVersion: 2
+        x: 980
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2de387e873cd57e439ad049974c64772
+      internalID: 104862373
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_34
+      rect:
+        serializedVersion: 2
+        x: 1176
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9b2b10fd5e07dd047b3a26d666ccc27a
+      internalID: -2143979859
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_35
+      rect:
+        serializedVersion: 2
+        x: 1372
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 893d9948146d8a448abd9ae5789f4db0
+      internalID: -133920210
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_36
+      rect:
+        serializedVersion: 2
+        x: 1568
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3f367cd97ac748e4fa99be0965c72ebe
+      internalID: -270736059
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_37
+      rect:
+        serializedVersion: 2
+        x: 1764
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: b3a0c41fd719c9e40956c69107d3435a
+      internalID: -1314294414
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_38
+      rect:
+        serializedVersion: 2
+        x: 1960
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f5695823f7e6ffc499c0bb6d57ab5f81
+      internalID: -1515068268
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_39
+      rect:
+        serializedVersion: 2
+        x: 2156
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 19fcfbd820f34e042abfe95a8da964cf
+      internalID: 114986981
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_40
+      rect:
+        serializedVersion: 2
+        x: 2352
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5411d2ac33ed2ce4caf2d301dfcb915c
+      internalID: -1943399917
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: birdmon_Kicker_Sheet_41
+      rect:
+        serializedVersion: 2
+        x: 2548
+        y: 0.6666565
+        width: 196.57143
+        height: 265.33334
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 67d711fdff60d2241806e89a21a5a95b
+      internalID: -1138201970
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    physicsShape: []
+    bones: []
+    spriteID: ca0044a68f9025442b54bd8c5de4faaa
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    nameFileIdTable:
+      birdmon_Kicker_Sheet_0: -1054952467
+      birdmon_Kicker_Sheet_1: 1627880002
+      birdmon_Kicker_Sheet_10: 1732279630
+      birdmon_Kicker_Sheet_11: 228338045
+      birdmon_Kicker_Sheet_12: -1230430789
+      birdmon_Kicker_Sheet_13: -936991456
+      birdmon_Kicker_Sheet_14: 2089756594
+      birdmon_Kicker_Sheet_15: -2105947448
+      birdmon_Kicker_Sheet_16: 1162700690
+      birdmon_Kicker_Sheet_17: 2014541770
+      birdmon_Kicker_Sheet_18: 2027961587
+      birdmon_Kicker_Sheet_19: -1061742803
+      birdmon_Kicker_Sheet_2: -1741757569
+      birdmon_Kicker_Sheet_20: -517040190
+      birdmon_Kicker_Sheet_21: -731494362
+      birdmon_Kicker_Sheet_22: -717111468
+      birdmon_Kicker_Sheet_23: -693133476
+      birdmon_Kicker_Sheet_24: 1909958346
+      birdmon_Kicker_Sheet_25: 18464887
+      birdmon_Kicker_Sheet_26: 91811853
+      birdmon_Kicker_Sheet_27: 558266770
+      birdmon_Kicker_Sheet_28: -889905020
+      birdmon_Kicker_Sheet_29: -1094801660
+      birdmon_Kicker_Sheet_3: -524658955
+      birdmon_Kicker_Sheet_30: 700926203
+      birdmon_Kicker_Sheet_31: -906913545
+      birdmon_Kicker_Sheet_32: -870116354
+      birdmon_Kicker_Sheet_33: 104862373
+      birdmon_Kicker_Sheet_34: -2143979859
+      birdmon_Kicker_Sheet_35: -133920210
+      birdmon_Kicker_Sheet_36: -270736059
+      birdmon_Kicker_Sheet_37: -1314294414
+      birdmon_Kicker_Sheet_38: -1515068268
+      birdmon_Kicker_Sheet_39: 114986981
+      birdmon_Kicker_Sheet_4: -952073505
+      birdmon_Kicker_Sheet_40: -1943399917
+      birdmon_Kicker_Sheet_41: -1138201970
+      birdmon_Kicker_Sheet_5: -1988736526
+      birdmon_Kicker_Sheet_6: -5052921
+      birdmon_Kicker_Sheet_7: -961341283
+      birdmon_Kicker_Sheet_8: 828068788
+      birdmon_Kicker_Sheet_9: 93047120
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 

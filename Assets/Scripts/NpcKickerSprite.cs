@@ -8,7 +8,9 @@ using UnityEngine;
 ///   1. Attach to any GameObject (will auto-add SpriteRenderer).
 ///   2. Drag 30 cut sprites from the sheet into kickFrames[].
 ///   3. Set impactFrame (default 15) to the frame where foot hits ball.
-///   4. Assign anchor = SpawnPoint so NPC stays at the right world position.
+///
+/// 位置 / 縮放 / active 完全由 VisualStateManager 管控，
+/// 本腳本只負責動畫播放 + Billboard 旋轉。
 ///
 /// BallShooter calls:
 ///   spriteKicker.PlayKick(() => { /* spawn ball here */ });
@@ -27,12 +29,8 @@ public class NpcKickerSprite : MonoBehaviour
     [SerializeField] public int impactFrame = 15;
 
     [Header("Visual")]
-    [Tooltip("World-space scale of the NPC sprite quad.")]
-    [SerializeField] public float npcScale = 1f;
     [Tooltip("Always face the main camera (billboard).")]
     [SerializeField] bool billboard = true;
-    [Tooltip("Keep NPC position anchored to this Transform (e.g. SpawnPoint). Leave null to stay in place.")]
-    [SerializeField] Transform anchor;
 
     Camera _cam;
     Coroutine _animCoroutine;
@@ -40,16 +38,9 @@ public class NpcKickerSprite : MonoBehaviour
     // ──────────────────────────────────────────────────────────────────
     void Awake()
     {
-        // Auto-grab or add SpriteRenderer
+        // Auto-grab SpriteRenderer
         if (npcRenderer == null)
             npcRenderer = GetComponent<SpriteRenderer>();
-
-        // Apply scale
-        transform.localScale = Vector3.one * npcScale;
-
-        // Snap to anchor if assigned
-        if (anchor != null)
-            transform.position = anchor.position;
 
         // Show Idle frame
         ShowFrame(0);
@@ -62,11 +53,7 @@ public class NpcKickerSprite : MonoBehaviour
 
     void LateUpdate()
     {
-        // Keep position locked to anchor (SpawnPoint may move)
-        if (anchor != null)
-            transform.position = anchor.position;
-
-        // Billboard: face camera
+        // Billboard: face camera only
         if (billboard && _cam != null)
         {
             Vector3 dir = transform.position - _cam.transform.position;
@@ -136,13 +123,4 @@ public class NpcKickerSprite : MonoBehaviour
         int safeIdx = Mathf.Clamp(index, 0, kickFrames.Length - 1);
         npcRenderer.sprite = kickFrames[safeIdx];
     }
-
-    // ──────────────────────────────────────────────────────────────────
-    // Editor: preview scale changes live in Scene view
-#if UNITY_EDITOR
-    void OnValidate()
-    {
-        transform.localScale = Vector3.one * Mathf.Max(0.01f, npcScale);
-    }
-#endif
 }

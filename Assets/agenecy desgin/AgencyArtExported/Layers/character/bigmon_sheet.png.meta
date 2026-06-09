@@ -95,18 +95,898 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: bigmon_sheet_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1716
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6673673540e8d1c4e93821824735a6df
+      internalID: 1280001528
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_1
+      rect:
+        serializedVersion: 2
+        x: 409
+        y: 1716
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 54d9cf27416ee8c48b4b64e6fb423fb3
+      internalID: 664359210
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_2
+      rect:
+        serializedVersion: 2
+        x: 818
+        y: 1716
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1ea2fc15d3aa16c46867070b51278638
+      internalID: -1590976501
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_3
+      rect:
+        serializedVersion: 2
+        x: 1227
+        y: 1716
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8308cb71dcc6a3a4facad49719ba610b
+      internalID: -1143525961
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_4
+      rect:
+        serializedVersion: 2
+        x: 1636
+        y: 1716
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: db3064b51729fa04a8df9568d0867157
+      internalID: -1566730537
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_5
+      rect:
+        serializedVersion: 2
+        x: 2045
+        y: 1716
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: edfbad53b22b56144b900d9224dadccb
+      internalID: -1883067045
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_6
+      rect:
+        serializedVersion: 2
+        x: 2454
+        y: 1716
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 8b28a22ab8dc0e24ea2e3db34b0ef86d
+      internalID: 1793699057
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_7
+      rect:
+        serializedVersion: 2
+        x: 2863
+        y: 1716
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 522e567aee4bc5340adf14b76c3866f9
+      internalID: -620488383
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_8
+      rect:
+        serializedVersion: 2
+        x: 3272
+        y: 1716
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: a6faf44a14af27c48b7c00351d35c261
+      internalID: -2050072414
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_9
+      rect:
+        serializedVersion: 2
+        x: 3681
+        y: 1716
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2d849a23fad816646b1bdfed649613c1
+      internalID: 1290174413
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_10
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 1144
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: da8b3f1801e963145b43d8bef35c73d9
+      internalID: 1443675599
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_11
+      rect:
+        serializedVersion: 2
+        x: 409
+        y: 1144
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f08ac874fe44f6d4297ac4bff5a8b190
+      internalID: -244353271
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_12
+      rect:
+        serializedVersion: 2
+        x: 818
+        y: 1144
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 29cb08e728e33134fb150f5f085eaed4
+      internalID: 1970881291
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_13
+      rect:
+        serializedVersion: 2
+        x: 1227
+        y: 1144
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6121b817b735223459f0321f4b6738a8
+      internalID: -880163312
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_14
+      rect:
+        serializedVersion: 2
+        x: 1636
+        y: 1144
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2e5b7b45114b4d3419f9c9f7e153e420
+      internalID: 952989560
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_15
+      rect:
+        serializedVersion: 2
+        x: 2045
+        y: 1144
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 733f0abc912bd2f44bd083786c261f13
+      internalID: -1443774528
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_16
+      rect:
+        serializedVersion: 2
+        x: 2454
+        y: 1144
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f043cedceae9e704587dc34ebd1e9cdf
+      internalID: 292228167
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_17
+      rect:
+        serializedVersion: 2
+        x: 2863
+        y: 1144
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4d0c65671265ad34fbaf11f84607e024
+      internalID: -949396382
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_18
+      rect:
+        serializedVersion: 2
+        x: 3272
+        y: 1144
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 22acf2a64ef35264490dc9f5f1e28ef5
+      internalID: 1275900725
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_19
+      rect:
+        serializedVersion: 2
+        x: 3681
+        y: 1144
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: e89e3b679dcbe5a4881d0a931f23acdf
+      internalID: -650725794
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_20
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 572
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1c5a7245795efd74999765c3a5a53433
+      internalID: 576145365
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_21
+      rect:
+        serializedVersion: 2
+        x: 409
+        y: 572
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 0863751cee9ce634fbb26499a734a2f3
+      internalID: -836479761
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_22
+      rect:
+        serializedVersion: 2
+        x: 818
+        y: 572
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3e8a000d4899ce4429c858eb373e43b8
+      internalID: 58273730
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_23
+      rect:
+        serializedVersion: 2
+        x: 1227
+        y: 572
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: f29389bbf0aec2b469594ae8703b68cc
+      internalID: -41537947
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_24
+      rect:
+        serializedVersion: 2
+        x: 1636
+        y: 572
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3afee9d6465b6ed4d8deb3a6331790a0
+      internalID: -561628943
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_25
+      rect:
+        serializedVersion: 2
+        x: 2045
+        y: 572
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: adae4511102b2e24796afca15190324d
+      internalID: -820654731
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_26
+      rect:
+        serializedVersion: 2
+        x: 2454
+        y: 572
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 3aac35ce4b70404439b1cd775f9710ed
+      internalID: 1487974913
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_27
+      rect:
+        serializedVersion: 2
+        x: 2863
+        y: 572
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 21a99e31c88fc7f4d832b119334125c5
+      internalID: -213611276
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_28
+      rect:
+        serializedVersion: 2
+        x: 3272
+        y: 572
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 37b0985d31066ce4c8da20b0b6382ccb
+      internalID: 1933180147
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_29
+      rect:
+        serializedVersion: 2
+        x: 3681
+        y: 572
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: fcf33da4e779600459b1645fb44790f3
+      internalID: 343496855
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_30
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 6323070f37ba14747b4322d7741c25f6
+      internalID: 1108809089
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_31
+      rect:
+        serializedVersion: 2
+        x: 409
+        y: 0
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2cca85b8a25fa4d48bfe098a33b6162d
+      internalID: 20973531
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_32
+      rect:
+        serializedVersion: 2
+        x: 818
+        y: 0
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 9fb51819ca7a9354abe15d66e4f78e79
+      internalID: -304926131
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_33
+      rect:
+        serializedVersion: 2
+        x: 1227
+        y: 0
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 70e77d1b2d24bcc4daa955e0d3071e5c
+      internalID: -1905082043
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_34
+      rect:
+        serializedVersion: 2
+        x: 1636
+        y: 0
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 2602606a145538942b99a515d7b7e120
+      internalID: 1493330452
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_35
+      rect:
+        serializedVersion: 2
+        x: 2045
+        y: 0
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: de2bf3f5a7cefd442b6d6c4e7ee813f9
+      internalID: -631938746
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_36
+      rect:
+        serializedVersion: 2
+        x: 2454
+        y: 0
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 65a5697dfdcefc047b6b77f1e139e899
+      internalID: 1462570604
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_37
+      rect:
+        serializedVersion: 2
+        x: 2863
+        y: 0
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 5d6f1876403a6704a8e16963eda05bed
+      internalID: -1144519743
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_38
+      rect:
+        serializedVersion: 2
+        x: 3272
+        y: 0
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 4ee26b34cae911d4c8fa1d5dd715b25d
+      internalID: 1279502137
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: bigmon_sheet_39
+      rect:
+        serializedVersion: 2
+        x: 3681
+        y: 0
+        width: 409.6
+        height: 572
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 88d85feaf8334c54cac6ac03d0fb9989
+      internalID: -273322586
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline: []
     physicsShape: []
     bones: []
-    spriteID: 
+    spriteID: 3c139c6c159d25348a969405939362fe
     internalID: 0
     vertices: []
     indices: 
     edges: []
     weights: []
     secondaryTextures: []
-    nameFileIdTable: {}
+    nameFileIdTable:
+      bigmon_sheet_0: 1280001528
+      bigmon_sheet_1: 664359210
+      bigmon_sheet_10: 1443675599
+      bigmon_sheet_11: -244353271
+      bigmon_sheet_12: 1970881291
+      bigmon_sheet_13: -880163312
+      bigmon_sheet_14: 952989560
+      bigmon_sheet_15: -1443774528
+      bigmon_sheet_16: 292228167
+      bigmon_sheet_17: -949396382
+      bigmon_sheet_18: 1275900725
+      bigmon_sheet_19: -650725794
+      bigmon_sheet_2: -1590976501
+      bigmon_sheet_20: 576145365
+      bigmon_sheet_21: -836479761
+      bigmon_sheet_22: 58273730
+      bigmon_sheet_23: -41537947
+      bigmon_sheet_24: -561628943
+      bigmon_sheet_25: -820654731
+      bigmon_sheet_26: 1487974913
+      bigmon_sheet_27: -213611276
+      bigmon_sheet_28: 1933180147
+      bigmon_sheet_29: 343496855
+      bigmon_sheet_3: -1143525961
+      bigmon_sheet_30: 1108809089
+      bigmon_sheet_31: 20973531
+      bigmon_sheet_32: -304926131
+      bigmon_sheet_33: -1905082043
+      bigmon_sheet_34: 1493330452
+      bigmon_sheet_35: -631938746
+      bigmon_sheet_36: 1462570604
+      bigmon_sheet_37: -1144519743
+      bigmon_sheet_38: 1279502137
+      bigmon_sheet_39: -273322586
+      bigmon_sheet_4: -1566730537
+      bigmon_sheet_5: -1883067045
+      bigmon_sheet_6: 1793699057
+      bigmon_sheet_7: -620488383
+      bigmon_sheet_8: -2050072414
+      bigmon_sheet_9: 1290174413
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

@@ -21,10 +21,6 @@ public class ScoreUI : MonoBehaviour
     const string AgencyResultTrophyPath   = "Assets/agenecy desgin/AgencyArtExported/Layers/agency_result_trophy.png";
     const string AgencyWinnerBadgePath    = "Assets/agenecy desgin/AgencyArtExported/Layers/agency_result_winner_badge.png";
     const string AgencyConfettiPath       = "Assets/agenecy desgin/AgencyArtExported/Layers/agency_confetti_2400x1400.png.png";
-    const string AgencyCharacterLeftPath      = "Assets/agenecy desgin/AgencyArtExported/Layers/character/資產 22000.png";
-    const string AgencyCharacterMidLeftPath   = "Assets/agenecy desgin/AgencyArtExported/Layers/character/資產 32000.png";
-    const string AgencyCharacterMidRightPath  = "Assets/agenecy desgin/AgencyArtExported/Layers/character/資產 42000.png";
-    const string AgencyCharacterRightPath     = "Assets/agenecy desgin/AgencyArtExported/Layers/character/資產 52000.png";
 #endif
 
     [Header("Font")]
@@ -37,10 +33,6 @@ public class ScoreUI : MonoBehaviour
     public Texture2D agencyResultTrophy;
     public Texture2D agencyWinnerBadge;
     public Texture2D agencyConfetti;
-    public Texture2D agencyCharacterLeft;
-    public Texture2D agencyCharacterMidLeft;
-    public Texture2D agencyCharacterMidRight;
-    public Texture2D agencyCharacterRight;
     [Range(0f, 1f)] public float agencyOverlayAlpha = 1f;
 
     // ──────────────────────────────────────────────────────────────
@@ -95,23 +87,6 @@ public class ScoreUI : MonoBehaviour
     [SerializeField, Range(0f, 1f)] float startBtnY      = 0.5f;
     [SerializeField, Range(0f, 2f)] float startBtnWidth  = 0.42f;
     [SerializeField, Range(0f, 2f)] float startBtnHeight = 0.22f;
-
-    [Header("Agency Start Layout - Characters (全部底邊貼齊螢幕最底)")]
-    [SerializeField, Range(0f, 1f)] float charLeftX      = 0.04f;
-    [SerializeField, Range(0f, 2f)] float charLeftWidth  = 0.22f;
-    [SerializeField, Range(0f, 2f)] float charLeftHeight = 0.62f;
-
-    [SerializeField, Range(0f, 1f)] float charMidLeftX      = 0.20f;
-    [SerializeField, Range(0f, 2f)] float charMidLeftWidth  = 0.16f;
-    [SerializeField, Range(0f, 2f)] float charMidLeftHeight = 0.48f;
-
-    [SerializeField, Range(0f, 1f)] float charMidRightX      = 0.80f;
-    [SerializeField, Range(0f, 2f)] float charMidRightWidth  = 0.16f;
-    [SerializeField, Range(0f, 2f)] float charMidRightHeight = 0.48f;
-
-    [SerializeField, Range(0f, 1f)] float charRightX      = 0.96f;
-    [SerializeField, Range(0f, 2f)] float charRightWidth  = 0.26f;
-    [SerializeField, Range(0f, 2f)] float charRightHeight = 0.72f;
 
     [Header("Agency Start Layout - Prompt Box (提示框與字)")]
     [SerializeField, Range(0f, 1f)]  float promptBoxX       = 0.5f;
@@ -275,10 +250,6 @@ public class ScoreUI : MonoBehaviour
         changed |= AssignIfMissing(ref agencyResultTrophy,       AgencyResultTrophyPath);
         changed |= AssignIfMissing(ref agencyWinnerBadge,        AgencyWinnerBadgePath);
         changed |= AssignIfMissing(ref agencyConfetti,           AgencyConfettiPath);
-        changed |= AssignIfMissing(ref agencyCharacterLeft,      AgencyCharacterLeftPath);
-        changed |= AssignIfMissing(ref agencyCharacterMidLeft,   AgencyCharacterMidLeftPath);
-        changed |= AssignIfMissing(ref agencyCharacterMidRight,  AgencyCharacterMidRightPath);
-        changed |= AssignIfMissing(ref agencyCharacterRight,     AgencyCharacterRightPath);
         if (changed) EditorUtility.SetDirty(this);
     }
 
@@ -629,8 +600,6 @@ public class ScoreUI : MonoBehaviour
         DrawAgencyAnchored(agencyLogo,
             W * logoX, H * logoY, W * logoWidth, H * logoHeight, 0.5f, 0f, logoAlpha);
 
-        DrawAttractCharacterLayers(W, H);
-
         float breathe = 1f + Mathf.Sin(Time.time * 4f) * 0.05f;
         DrawAgencyCentered(agencyStartTitle,
             W * startBtnX, H * startBtnY,
@@ -669,18 +638,6 @@ public class ScoreUI : MonoBehaviour
             ? $"準備中 {gm.readyHoldTime:0.0} / {gm.readyHoldDuration:0.0}s"
             : "請先把雙手舉高";
         GUI.Label(new Rect(barX, barY + barH + 2f, barW, 26f), progressText, _small);
-    }
-
-    void DrawAttractCharacterLayers(float W, float H)
-    {
-        DrawAgencyAnchored(agencyCharacterLeft,
-            W * charLeftX, H, W * charLeftWidth, H * charLeftHeight, 0f, 1f, 1f);
-        DrawAgencyAnchored(agencyCharacterMidLeft,
-            W * charMidLeftX, H, W * charMidLeftWidth, H * charMidLeftHeight, 0f, 1f, 1f);
-        DrawAgencyAnchored(agencyCharacterMidRight,
-            W * charMidRightX, H, W * charMidRightWidth, H * charMidRightHeight, 1f, 1f, 1f);
-        DrawAgencyAnchored(agencyCharacterRight,
-            W * charRightX, H, W * charRightWidth, H * charRightHeight, 1f, 1f, 1f);
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -869,7 +826,7 @@ public class ScoreUI : MonoBehaviour
         // 擋/漏/Combo 細節 — 副色
         var stSub = Style(resultSubTextFontSize, FontStyle.Bold, TextAnchor.MiddleCenter, resultSubTextColor);
         GUI.Label(new Rect(cX, ty, cW, sp),
-            $"擋到 {gm.saves}  |  漏波 {gm.misses}  |  最長 Combo ×{gm.maxCombo}", stSub);
+            $"擋到 {gm.saves} / 總射波 {gm.saves + gm.misses} | 最長 Combo x{gm.maxCombo}", stSub);
         ty += sp;
 
         // 排名 — 主色

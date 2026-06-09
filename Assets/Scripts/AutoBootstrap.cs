@@ -27,6 +27,12 @@ public static class AutoBootstrap
     const float TargetPlayerDistanceMeters  = 1.9f;
     const float VenueBaseBlend              = 0.6f;
 
+    // ── Camera 控制開關（Method A+）──────────────────────────────────
+    // AlignCameraXToGoal = true  → Play 時只將 Camera.X 對齊球門中心（射球準確）
+    //                             Rotation / Y / Z 完全唔郁
+    // AlignCameraXToGoal = false → 完全唔動 Camera（你手動擺係咩位就係咩位）
+    const bool AlignCameraXToGoal = false;
+
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Boot()
     {
@@ -244,22 +250,32 @@ public static class AutoBootstrap
         shooter.goalHalfW          = LedWallWidthMeters * 0.5f;
         shooter.goalMinH           = 0.35f;
         shooter.goalMaxH           = 3.0f;
-        shooter.alignTargetToCamera = true;
+        shooter.alignTargetToCamera = false;   // 射球中心用 goalCenter，唔跟 camera X
     }
 
     static void SetupCameraAndGoal()
     {
         var cam  = Camera.main;
-        var goal = GameObject.Find("GOAL_HERE") ?? GameObject.Find("GOAL_CENTER") ?? GameObject.Find("GoalCenter");
         if (cam == null) return;
 
+        // 顯示比例 — 唔係 transform，永遠應用
         cam.aspect = LedWallAspect;
 
-        if (goal != null)
+        // Rotation / Y / Z 永遠唔郁（Art Director 手動調校）
+        if (AlignCameraXToGoal)
         {
-            var p = cam.transform.position;
-            p.x = goal.transform.position.x;
-            cam.transform.position = p;
+            var goal = GameObject.Find("GOAL_HERE") ?? GameObject.Find("GOAL_CENTER") ?? GameObject.Find("GoalCenter");
+            if (goal != null)
+            {
+                var p = cam.transform.position;
+                p.x = goal.transform.position.x;   // 只改 X，確保射球目標對齊球門中心
+                cam.transform.position = p;
+                Debug.Log($"[AutoBootstrap] Camera X aligned to goal ({p.x:0.##}). Rotation/Y/Z untouched.");
+            }
+        }
+        else
+        {
+            Debug.Log("[AutoBootstrap] Camera X alignment skipped (AlignCameraXToGoal=false). Scene camera used as-is.");
         }
     }
 

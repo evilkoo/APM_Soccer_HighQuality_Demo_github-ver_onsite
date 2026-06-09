@@ -71,7 +71,7 @@ public class BallShooter : MonoBehaviour
 
     [Header("Camera alignment")]
     [Tooltip("Force goal center to align with CAMERA forward axis (X at camera.x). Turn ON if your GOAL_HERE is offset from the camera centre, causing all shots to feel skewed.")]
-    public bool alignTargetToCamera = true;
+    public bool alignTargetToCamera = false;
     [Tooltip("Visualize origin, goal, and target in Scene view.")]
     public bool debugGizmos = true;
 

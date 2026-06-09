@@ -28,7 +28,19 @@ public class SpriteLoopDancer : MonoBehaviour
     void Start()
     {
         _cam = Camera.main;
-        if (loopAnimation) _loop = StartCoroutine(LoopAnimationCoroutine());
+    }
+
+    void OnEnable()
+    {
+        if (_cam == null) _cam = Camera.main;
+        if (loopAnimation && _loop == null)
+            _loop = StartCoroutine(LoopAnimationCoroutine());
+    }
+
+    void OnDisable()
+    {
+        if (_loop != null) StopCoroutine(_loop);
+        _loop = null;
     }
 
     void LateUpdate()

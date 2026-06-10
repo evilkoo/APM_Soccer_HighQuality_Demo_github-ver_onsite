@@ -32,8 +32,18 @@ public class NpcKickerSprite : MonoBehaviour
     [Tooltip("Always face the main camera (billboard).")]
     [SerializeField] bool billboard = true;
 
+    [Header("Decorative Ball (Method A)")]
+    [Tooltip("Prefab for the decorative static football sitting at NPC feet. " +
+             "Leave null to use a plain white sphere fallback.")]
+    [SerializeField] GameObject decorativeBallPrefab;
+    [Tooltip("Position offset relative to this transform where the deco ball sits.")]
+    [SerializeField] Vector3 decoBallOffset = new Vector3(0f, 0.15f, 0.3f);
+    [Tooltip("Scale of the decorative ball.")]
+    [SerializeField] float decoBallScale = 0.45f;
+
     Camera _cam;
     Coroutine _animCoroutine;
+    GameObject _decoBall;
 
     // ──────────────────────────────────────────────────────────────────
     void Awake()
@@ -49,6 +59,62 @@ public class NpcKickerSprite : MonoBehaviour
     void Start()
     {
         _cam = Camera.main;
+        SpawnDecoBall();
+    }
+
+    void OnEnable()
+    {
+        // Re-show deco ball whenever NPC becomes visible again
+        if (_decoBall != null)
+            _decoBall.SetActive(true);
+    }
+
+    // ── Decorative ball helpers ────────────────────────────────────────
+    void SpawnDecoBall()
+    {
+        if (_decoBall != null) return;   // already exists
+
+        if (decorativeBallPrefab != null)
+        {
+            _decoBall = Instantiate(decorativeBallPrefab); // NO parent → not affected by NPC scale/rotation
+        }
+        else
+        {
+            // Fallback: white sphere
+            _decoBall = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            // intentionally NOT parented to NPC
+        }
+
+        // ── Strip all physics & game logic so it stays purely visual ──
+        // Rigidbody: disable gravity & make kinematic so it won't fall
+        foreach (var rb in _decoBall.GetComponentsInChildren<Rigidbody>())
+        {
+            rb.isKinematic = true;
+            rb.useGravity  = false;
+        }
+        // Colliders: destroy so it can't block gloves or real balls
+        foreach (var col in _decoBall.GetComponentsInChildren<Collider>())
+            Destroy(col);
+        // Game components that would move / destroy the object
+        foreach (var c in _decoBall.GetComponentsInChildren<Ball>())       Destroy(c);
+        foreach (var c in _decoBall.GetComponentsInChildren<SpinCurver>()) Destroy(c);
+        foreach (var c in _decoBall.GetComponentsInChildren<BallShadow>()) Destroy(c);
+
+        _decoBall.transform.localScale = Vector3.one * decoBallScale;
+        // position tracked every frame in LateUpdate (world space)
+        _decoBall.name = "_DecorativeBall";
+    }
+
+    void HideDecoBall()
+    {
+        if (_decoBall != null)
+            _decoBall.SetActive(false);
+    }
+
+    void ShowDecoBall()
+    {
+        if (_decoBall != null)
+            _decoBall.SetActive(true);
     }
 
     void LateUpdate()
@@ -60,6 +126,16 @@ public class NpcKickerSprite : MonoBehaviour
             if (dir.sqrMagnitude > 0.001f)
                 transform.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
         }
+
+        // Keep deco ball at world position (decoBallOffset is in world units, unaffected by NPC scale/rotation)
+        if (_decoBall != null && _decoBall.activeSelf)
+            _decoBall.transform.position = transform.position + decoBallOffset;
+    }
+
+    void OnDestroy()
+    {
+        if (_decoBall != null)
+            Destroy(_decoBall);
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -101,6 +177,7 @@ public class NpcKickerSprite : MonoBehaviour
             if (!impactFired && i >= impactFrame)
             {
                 impactFired = true;
+                HideDecoBall();   // ball "leaves" NPC foot at kick moment
                 onImpact?.Invoke();
             }
 
@@ -111,8 +188,9 @@ public class NpcKickerSprite : MonoBehaviour
         if (!impactFired)
             onImpact?.Invoke();
 
-        // Return to Idle (frame 0)
+        // Return to Idle (frame 0) and restore decorative ball
         ShowFrame(0);
+        ShowDecoBall();
         _animCoroutine = null;
     }
 

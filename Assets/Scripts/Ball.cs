@@ -109,6 +109,7 @@ public class Ball : MonoBehaviour
             Color popColor = kind == BallKind.Gold  ? new Color(1f, 0.84f, 0f) :
                              kind == BallKind.Spin  ? new Color(0.4f, 0.8f, 1f) : Color.white;
             scoreUI.TriggerScorePopup(contactPt, basePts, popColor);
+            scoreUI.TriggerComboPopup(contactPt, gm.combo);
         }
 
         var rb = GetComponent<Rigidbody>();

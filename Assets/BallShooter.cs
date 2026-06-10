@@ -17,7 +17,7 @@ public class BallShooter : MonoBehaviour
     const float MaxFlightTime = 2.5f;
     const float MinInterval = 1.2f;
     const float MaxInterval = 5.0f;
-    const float MaxOriginSpreadX = 1.8f;
+    const float MaxOriginSpreadX = 6.0f;   // 解除舊 1.8 上限，允許真側射
     const float MaxOriginSpreadZ = 1.0f;
 
     [Header("References")]
@@ -56,18 +56,37 @@ public class BallShooter : MonoBehaviour
     public bool  finalDoubleFire = true;
 
     [Header("Shot variety")]
-    [Tooltip("Lateral range (± meters) the NPC foot shifts. Low default so most balls still come from centre.")]
-    public float originSpreadX = 1.2f;
+    [Tooltip("Lateral range (± meters) the NPC foot shifts. Increase for wider angle shots.")]
+    public float originSpreadX = 1.8f;
     [Tooltip("Depth jitter (± meters) on origin so distance-to-goal varies shot-to-shot.")]
     public float originSpreadZ = 0.6f;
     [Tooltip("Chance (0..1) to target a goal CORNER instead of uniform random.")]
-    [Range(0f, 1f)] public float cornerShotChance = 0.25f;
+    [Range(0f, 1f)] public float cornerShotChance = 0.40f;
     [Tooltip("How close to corners the 'corner shot' targets (0 = centre, 1 = exact corner).")]
-    [Range(0.5f, 1f)] public float cornerBias = 0.75f;
+    [Range(0.5f, 1f)] public float cornerBias = 0.85f;
     [Tooltip("Chance to fire a 'chip' high lob (slow rainbow arc).")]
     [Range(0f, 1f)] public float chipShotChance = 0.12f;
     [Tooltip("Chance to fire a 'driver' low hard shot (flatter trajectory).")]
     [Range(0f, 1f)] public float driverShotChance = 0.15f;
+
+    [Header("Cross-shot (側面斜插角度)")]
+    [Tooltip("Chance (0..1) that the ball origin shifts far LEFT/RIGHT for a cross-shot angle. " +
+             "Gives visually obvious diagonal shots. 0.5 = half the shots are cross-shots.")]
+    [Range(0f, 1f)] public float crossShotChance = 0.50f;
+    [Tooltip("How far the origin shifts sideways for a cross-shot (meters). " +
+             "Larger = steeper diagonal angle.")]
+    [Range(1f, 5f)] public float crossShotOffsetX = 3.0f;
+    [Tooltip("When a cross-shot fires from the LEFT, target biases to the RIGHT side of goal, and vice versa. " +
+             "Makes the cross angle visually obvious to the goalkeeper.")]
+    public bool crossShotTargetOpposite = true;
+    [Tooltip("Cross shots get a slightly shorter flight time to emphasise the side-angle speed.")]
+    [Range(0.6f, 1f)] public float crossShotFlightMul = 0.85f;
+
+    [Header("Edge Bias (邊位優先分佈)")]
+    [Tooltip("0 = uniform random target X (equal chance centre and edge). " +
+             "1 = all shots aim at edges. 0.5 = moderate edge preference. " +
+             "Reduces the 'always middle' perception.")]
+    [Range(0f, 1f)] public float edgeBias = 0.55f;
 
     [Header("Camera alignment")]
     [Tooltip("Force goal center to align with CAMERA forward axis (X at camera.x). Turn ON if your GOAL_HERE is offset from the camera centre, causing all shots to feel skewed.")]
@@ -132,12 +151,9 @@ public class BallShooter : MonoBehaviour
         // ── Pre-calculate all shot parameters ────────────────────────────
         Vector3 baseOrigin = (_npc != null) ? _npc.FootWorldPos
                            : (spawnPoint != null ? spawnPoint.position : transform.position);
+
         float spreadXNow = (GameManager.Instance != null && GameManager.Instance.CurrentPhase() == GameManager.PlayPhase.Tutorial)
                          ? 0f : originSpreadX;
-        Vector3 origin = baseOrigin + new Vector3(
-            Random.Range(-spreadXNow, spreadXNow),
-            0f,
-            Random.Range(-originSpreadZ, originSpreadZ));
 
         var phase = GameManager.Instance != null ? GameManager.Instance.CurrentPhase()
                                                   : GameManager.PlayPhase.BasicRally;
@@ -145,6 +161,22 @@ public class BallShooter : MonoBehaviour
         bool allowVariationShots = phase != GameManager.PlayPhase.Tutorial
                                  && phase != GameManager.PlayPhase.BasicRally;
 
+        // ── Cross-shot: origin shifts far to one side ────────────────────
+        bool doCross = !isTutorial && (Random.value < crossShotChance);
+        float crossSide = 0f;   // -1 = left, +1 = right
+        if (doCross)
+        {
+            crossSide = Random.value < 0.5f ? -1f : 1f;
+            flightTime *= crossShotFlightMul;
+        }
+
+        // Cross-shot: origin stays at NPC feet — angle achieved via target bias only
+        Vector3 origin = baseOrigin + new Vector3(
+            Random.Range(-spreadXNow, spreadXNow),
+            0f,
+            Random.Range(-originSpreadZ, originSpreadZ));
+
+        // ── Shot type (chip / driver / normal) ───────────────────────────
         float roll = Random.value;
         ShotType shot = ShotType.Normal;
         if (allowVariationShots)
@@ -167,6 +199,7 @@ public class BallShooter : MonoBehaviour
         if (alignTargetToCamera && Camera.main != null)
             baseTarget.x = Camera.main.transform.position.x;
 
+        // ── Target X: edge-bias + cross-shot opposite-side bias ──────────
         float tx, ty;
         if (isTutorial)
         {
@@ -183,20 +216,31 @@ public class BallShooter : MonoBehaviour
         else if (allowVariationShots && Random.value < cornerShotChance)
         {
             float cornerX = (Random.value < 0.5f ? -1f : 1f) * goalHalfW * cornerBias;
+            // Cross-shot: force corner to opposite side of origin
+            if (doCross && crossShotTargetOpposite)
+                cornerX = -crossSide * goalHalfW * cornerBias;
             float cornerY = (Random.value < 0.5f ? yMin : yMax);
             tx = cornerX + Random.Range(-0.3f, 0.3f);
             ty = cornerY + Random.Range(-0.2f, 0.2f);
         }
         else
         {
-            tx = Random.Range(-goalHalfW, goalHalfW);
+            // Edge-bias: map uniform [0,1] through a U-curve so edges are more likely
+            float u = Random.value;
+            float edged = ApplyEdgeBias(u, edgeBias);          // 0..1 biased toward 0 and 1
+            tx = Mathf.Lerp(-goalHalfW, goalHalfW, edged);
+
+            // Cross-shot: bias target toward opposite side
+            if (doCross && crossShotTargetOpposite)
+                tx = Mathf.Lerp(tx, -crossSide * goalHalfW * 0.85f, 0.65f);
+
             ty = Random.Range(yMin, yMax);
         }
         Vector3 target = new Vector3(baseTarget.x + tx, baseTarget.y + ty, baseTarget.z);
         Vector3 vel  = CalcArcVelocity(origin, target, shotFlightTime);
         BallKind kind = ChooseKind(phase);
 
-        // ── Local spawn function (called either by impact callback or timed delay) ──
+        // ── Local spawn function ─────────────────────────────────────────
         void DoSpawn()
         {
             if (ballPrefab == null)
@@ -207,19 +251,13 @@ public class BallShooter : MonoBehaviour
             GameObject go = Instantiate(ballPrefab, origin, Quaternion.identity);
             go.transform.localScale = Vector3.one * 0.45f;
 
-            // 【重要】Normal 球保留 prefab 原本 material（有 texture）
-            // 只有 Gold / Spin 特殊球才覆蓋顏色 tint
             if (kind == BallKind.Gold || kind == BallKind.Spin)
             {
                 Color tint = kind == BallKind.Gold ? new Color(1f, 0.82f, 0.2f)
                                                    : new Color(0.3f, 0.7f, 1.0f);
                 foreach (var mr in go.GetComponentsInChildren<MeshRenderer>())
                 {
-                    if (mr.material == null)
-                    {
-                        Debug.LogWarning($"[BallShooter] Spawned ball child '{mr.gameObject.name}' has null material — 請確認 ballPrefab 材質設定正確。");
-                        continue;
-                    }
+                    if (mr.material == null) continue;
                     mr.material.color = tint;
                 }
             }
@@ -256,28 +294,46 @@ public class BallShooter : MonoBehaviour
         // ── Trigger NPC animation and fire ball ──────────────────────────
         if (spriteKicker != null)
         {
-            // 2D Sprite kicker: ball spawns exactly at impactFrame
             spriteKicker.PlayKick(DoSpawn);
-            yield break;                // DoSpawn is fired by animation callback
+            yield break;
         }
         else
         {
-            // Legacy 3D NPC path: wind-up then timed spawn
             if (_npc != null) _npc.TriggerKick(flightTime * 0.7f);
             yield return new WaitForSeconds(flightTime * 0.21f);
             DoSpawn();
         }
     }
 
-    // ─── Physics helpers ──────────────────────
-
+    // ─── Edge-bias helper ─────────────────────────────────────────────
     /// <summary>
-    /// Given start, target and desired flight time,
-    /// compute initial velocity for a ballistic trajectory under gravity.
+    /// Maps uniform [0,1] to a U-shaped distribution so edges (near 0 and 1)
+    /// are more likely than centre. bias=0 → uniform; bias=1 → always edge.
     /// </summary>
+    static float ApplyEdgeBias(float u, float bias)
+    {
+        if (bias <= 0f) return u;
+        // Power curve: 2*|u-0.5|^(1-bias) then re-map to [0,1]
+        // Simpler: use acos/cos to create U shape
+        float angle = u * Mathf.PI;          // 0..π
+        float cos   = Mathf.Cos(angle);      // 1..−1..1 (U shape when abs)
+        // Blend between uniform and full-edge
+        float edged = (1f - cos) * 0.5f;     // 0..1, peaks at 0 and 1
+        // edged peaks at u=0 and u=1, dip at u=0.5 → that IS what we want:
+        // remap: we want high probability at 0 and 1, low in middle
+        // use (u + bias*(edged-u)) which blends toward edge distribution
+        // Actually simpler approach: use |2u-1|^(1/(1+bias*2)) shape
+        float t = Mathf.Abs(2f * u - 1f);               // 0 at centre, 1 at edge
+        float tBiased = Mathf.Pow(t, 1f / (1f + bias * 3f));
+        // map back: random sign
+        float sign = u < 0.5f ? -1f : 1f;
+        return 0.5f + sign * tBiased * 0.5f;
+    }
+
+    // ─── Physics helpers ──────────────────────────────────────────────
     static Vector3 CalcArcVelocity(Vector3 from, Vector3 to, float T)
     {
-        float g = -Physics.gravity.y;   // positive magnitude
+        float g = -Physics.gravity.y;
         Vector3 d = to - from;
         return new Vector3(
             d.x / T,
@@ -300,11 +356,9 @@ public class BallShooter : MonoBehaviour
 
     static BallKind ChooseKind(GameManager.PlayPhase phase)
     {
-        // Tutorial: always a plain ball so the first touch is easy and clear.
         if (phase == GameManager.PlayPhase.Tutorial) return BallKind.Normal;
 
         float r = Random.value;
-        // Special Balls phase (flow Part 7) heavily features gold / special balls.
         float goldChance = phase == GameManager.PlayPhase.SpecialBalls ? 0.45f
                          : phase == GameManager.PlayPhase.FinalRush ? 0.22f
                          : 0.08f;
@@ -337,18 +391,21 @@ public class BallShooter : MonoBehaviour
         originSpreadX = Mathf.Clamp(originSpreadX, 0f, MaxOriginSpreadX);
         originSpreadZ = Mathf.Clamp(originSpreadZ, 0f, MaxOriginSpreadZ);
 
-        cornerShotChance = Mathf.Clamp(cornerShotChance, 0f, 0.45f);
-        cornerBias = Mathf.Clamp(cornerBias, 0.65f, 0.9f);
+        cornerShotChance = Mathf.Clamp(cornerShotChance, 0f, 0.55f);
+        cornerBias = Mathf.Clamp(cornerBias, 0.65f, 0.95f);
         chipShotChance = Mathf.Clamp(chipShotChance, 0f, 0.25f);
         driverShotChance = Mathf.Clamp(driverShotChance, 0f, 0.3f);
+
+        crossShotOffsetX = Mathf.Clamp(crossShotOffsetX, 1f, 5f);
+        crossShotFlightMul = Mathf.Clamp(crossShotFlightMul, 0.6f, 1f);
+        edgeBias = Mathf.Clamp(edgeBias, 0f, 1f);
     }
 
-    // ─── Scene gizmos: see where the game targets balls ─────
+    // ─── Scene gizmos ─────────────────────────────────────────────────
     void OnDrawGizmos()
     {
         if (!debugGizmos) return;
 
-        // Goal rectangle
         if (goalCenter != null)
         {
             Gizmos.color = Color.yellow;
@@ -365,13 +422,19 @@ public class BallShooter : MonoBehaviour
             Gizmos.DrawWireSphere(c, 0.25f);
         }
 
-        // Origin spread box
         Vector3 o = (_npc != null) ? _npc.FootWorldPos
                   : (spawnPoint != null ? spawnPoint.position : transform.position);
         Gizmos.color = new Color(1f, 0.4f, 0.2f, 0.8f);
         Gizmos.DrawWireCube(o, new Vector3(originSpreadX * 2f, 0.1f, originSpreadZ * 2f));
 
-        // Camera centre line to goal
+        // Cross-shot zone (cyan)
+        if (crossShotChance > 0f)
+        {
+            Gizmos.color = new Color(0f, 1f, 1f, 0.5f);
+            Gizmos.DrawWireCube(o + Vector3.right *  crossShotOffsetX, new Vector3(0.5f, 0.1f, 0.5f));
+            Gizmos.DrawWireCube(o + Vector3.right * -crossShotOffsetX, new Vector3(0.5f, 0.1f, 0.5f));
+        }
+
         if (Camera.main != null && goalCenter != null)
         {
             Gizmos.color = Color.cyan;

@@ -1,10 +1,10 @@
 {
-  "dotnet.defaultSolution": "APM_Soccer_HighQuality_Demo.sln",
-  "dotnet.server.useOmnisharp": true,
-  "omnisharp.useModernNet": false,
-  "files.exclude": {
-    "**/Library": true,
-    "**/Temp": true,
-    "**/obj": true
-  }
+    "dotnet.defaultSolution": "APM_Soccer_HighQuality_Demo_onsite.sln",
+    "dotnet.server.useOmnisharp": true,
+    "omnisharp.useModernNet": false,
+    "files.exclude": {
+        "**/Library": true,
+        "**/Temp": true,
+        "**/obj": true
+    }
 }

@@ -1,10 +1,3 @@
-明白，最安全嘅做法就係將兩者合二為一。
-
-我已經將你提供嘅 GDD 內容、9 段式 66 秒流程，同埋我哋剛剛制定嘅 AI 避坑保命規則、美術/UI/流程 Checklist 完美整合。
-
-你可以直接 Copy 晒下面成個 Code Block，取代你原本嘅 smart-goal-keeper-gdd.md（或者喺 Project 最外層另存為
-GamePlan.md）：
-
 ---
 title: The Smart Goal Keeper — ONLY GLOVE VER GDD & GAMEPLAN
 date: 2026-06-01
@@ -212,7 +205,7 @@ Playing 狀態使用一個 playClock（從 0 累加到 49s，對應流程表 11-
 
   - 玩家全身渲染 / 相機 passthrough / 綠幕合成（GreenScreen）。
 
-8. 專案開發進度清單 (Art, UI, Flow Checklist)
+## 8. 專案開發進度清單 (Art, UI, Flow Checklist)
 
 以下為直到專案完工前的核心待辦清單，AI 進行開發時需對照此表：
 
@@ -225,6 +218,7 @@ Playing 狀態使用一個 playClock（從 0 累加到 49s，對應流程表 11-
 - [ ] 實作 Top 10 排行榜系統（本機 Save/Load）與 NameInput（10秒 Timeout 預設 AAAA）。
 - [x] 解決「雙手放低時，球在中間一生成即觸發判定得分」的 Instant Trigger Bug。
 - [x] 調整手套 X 映射：雙手自然放下時，畫面手套應保持接近身體左右距離，而非貼到龍門左右邊界。
+- [x] 修正「第一球成功得分後，後續擋球不再加分」問題（Ball.cs scoring flow、save 判定 arming 修復）。
 
 🎨 8.2 美術與特效 (Art & VFX)
 
@@ -232,6 +226,9 @@ Playing 狀態使用一個 playClock（從 0 累加到 49s，對應流程表 11-
 - [ ] Block FX：成功擋球時觸發同心圓波紋特效。
 - [ ] 金球特效：金色特別球專屬的誇張軌跡與爆炸光效。
 - [ ] 慶祝動畫：ResultShow 狀態下角色跳出慶祝的動畫觸發。
+- [x] Save burst FX：擋球時在球的碰撞點觸發 8 射線放射爆發（DrawBursts in ScoreUI）。
+- [x] Combo popup 出現在球被擋住的世界座標位置（TriggerComboPopup + DrawFloatingCombos in ScoreUI）。
+- [x] 裝飾球 (NpcKickerSprite deco ball) 修正世界空間追蹤，不再依賴父物件。
 
 📱 8.3 使用者介面 (UI / HUD)
 
@@ -240,6 +237,7 @@ Playing 狀態使用一個 playClock（從 0 累加到 49s，對應流程表 11-
 - [ ] 結算 UI：展示總分、Saves 數、Max Combo、Rating（評級）以及 Leaderboard。
 - [x] `ScoreUI.cs` 已加入 Agency Start / Countdown / Result layer 的 Texture2D 欄位與 OnGUI 顯示入口。
 - [ ] 還原並確認 `ScoreUI` / Result UI：PlayMode 需穩定顯示分數、Saves、Combo、Result card、Ranking placeholder。
+- [x] ScoreUI 加入 AudioClip / AudioSource 欄位，Awake() 自動建立 AudioSource；Save 音效 / Combo 音效欄已接入 Inspector（需手動拖入 wav 檔案至 ScoreUI Inspector "Save FX - Audio" 欄位）。
 
 🖼️ 8.4 Agency 美術整合 (Agency Art Integration)
 
@@ -257,23 +255,30 @@ Playing 狀態使用一個 playClock（從 0 累加到 49s，對應流程表 11-
 - [x] 建立 `AgencyArtLayerFX.cs`，集中處理 pop / pulse / shimmer / float / confetti drift 等效果。
 - [ ] 統一 Agency layer 的 Texture Importer 設定（mipmap / alpha / sprite type / compression）。
 - [ ] 規劃將現有 `ScoreUI` 由 debug HUD 過渡成正式 Agency HUD。
-- [ ] 修正「第一球成功得分後，後續擋球不再加分」問題：需檢查 Ball / GameManager scoring flow、save 判定 arming、spawned ball 初始化。
 
-9. 相關檔案 (File References)
+## 9. 相關檔案 (File References)
 
   - Assets/Scripts/GameManager.cs — 狀態機、計分、ready/calibration 邏輯
   - Assets/HandFollow.cs — 手套跟隨與平滑度
   - Assets/Scripts/PoseReceiver.cs — UDP pose 輸入（原型）
   - Assets/BallShooter.cs — 球生成與難度分段
   - Assets/Scripts/Ball.cs — 球-手套碰撞、得分與 Miss 平面判定
-  - Assets/Scripts/ScoreUI.cs — HUD 與結算 UI 顯示
+  - Assets/Scripts/ScoreUI.cs — HUD 與結算 UI 顯示；含 Save burst FX、Combo popup、Audio 欄位
   - Assets/Scripts/AgencyArtFlowUI.cs — Agency full layout / panel 狀態切換
   - Assets/Scripts/Fake3DStadiumBuilder.cs — Fake 3D Stadium 背景分層生成器（已取消自動 depth 方案，保留作參考）
   - Assets/Editor/SetupAgencyArtScene.cs — 初版 Agency Canvas / panel 自動建立工具
   - Assets/Scripts/SaveFX.cs — 擋球特效回饋
-  - pose_server.py — 原型 pose 伺服器
+  - pose_server.py — 原型 pose 伺服器（MediaPipe + UDP）
 
-10. 變更日誌 (Changelog)
+## 10. 變更日誌 (Changelog)
+
+  - [2026-06-10] — Combo FX、Save burst FX、Scoring fix、GDD 移機指南
+      - `ScoreUI.cs`：加入 `TriggerComboPopup()`（Combo 數字浮現在球的碰撞世界座標）、`DrawBursts()`（8 射線爆發）、`DrawFloatingCombos()`、`showFixedComboDisplay` toggle、AudioClip/AudioSource 欄位及 Awake() 自動建立 AudioSource。
+      - `Ball.cs`：在 `TriggerScorePopup()` 之後補加 `scoreUI.TriggerComboPopup(contactPt, gm.combo)`。
+      - `NpcKickerSprite.cs`：修正裝飾球世界空間追蹤（no parent）。
+      - Scoring flow 修復：解決「第一球得分後後續不加分」問題。
+      - SFX 生成超時，音效 wav 需手動拖到 ScoreUI Inspector「Save FX - Audio」欄位。
+      - 新增 Section 11 移機指南（新電腦快速部署步驟）。
 
   - [2026-06-07] — ScoreUI-first integration status + current scene-base decision
       - 確認 `AgencyArtCanvas` 會遮住 3D 手套，已暫時停用 Canvas 顯示；`ScoreUI.cs` 已加入 Agency Start / Countdown / Result layer 欄位與 OnGUI 顯示入口。Gameplay 不再採用 fake 3D depth，保留目前 scene layout / image plane 排位作為 base；目前需優先修正「第一球得分後，後續擋球不再加分」與 `ScoreUI` / Result 顯示穩定性。
@@ -281,3 +286,124 @@ Playing 狀態使用一個 playClock（從 0 累加到 49s，對應流程表 11-
   - [2026-06-06] — 移除 `Fake3DStadiumBuilder.cs` 及相關物件，改由人手搭建背景 Image Plane，解決 Collider 阻擋球及 SendMessage 警告問題。
       - 整合客戶 9 段 66 秒流程、ONLY GLOVE 規格，並寫入 AI 協作守則、美術/UI/流程
         Checklist，正式作為專案唯一真相文件。
+
+---
+
+## 11. 新電腦移機指南 (New Computer Migration & Setup Guide)
+
+> 本節記錄將本專案從舊電腦搬到新電腦的完整步驟，確保任何環境都可快速重現可執行狀態。
+
+### 11.1 系統與軟體需求
+
+| 項目 | 版本 / 規格 |
+|------|------------|
+| OS | Windows 10 / 11（64-bit）|
+| Unity Editor | **2022.3.62f1**（必須完全一致，通過 Unity Hub 安裝）|
+| Unity Hub | 最新版 |
+| Git | 2.x 或以上 |
+| Python | 3.9 – 3.11（MediaPipe 原型模式用）|
+| Kinect SDK | Kinect for Windows SDK 2.0（生產模式用）|
+| 顯示卡 | DirectX 11 支援（DX11，Unity 項目設定已鎖定）|
+
+### 11.2 步驟一：安裝 Unity Hub 與 Unity Editor
+
+1. 下載並安裝 Unity Hub：https://unity.com/download
+2. 登入 Unity 帳號
+3. 在 Unity Hub → **Installs** → **Add** → 選 **2022.3.62f1**
+   - 必選模組：**Windows Build Support (IL2CPP)**、**Windows Build Support (Mono)**
+4. 等待安裝完成
+
+### 11.3 步驟二：Clone Git Repo
+
+```bash
+git clone https://github.com/evilkoo/APM_Soccer_HighQuality_Demo_github-ver.git
+cd APM_Soccer_HighQuality_Demo_github-ver
+```
+
+> ⚠️ 如 repo 有 Git LFS（大型素材），需先安裝 Git LFS：
+> ```bash
+> git lfs install
+> git lfs pull
+> ```
+
+### 11.4 步驟三：用 Unity Hub 打開專案
+
+1. Unity Hub → **Projects** → **Add** → 選 clone 落嚟嘅資料夾
+2. 確認 Editor 版本顯示為 **2022.3.62f1**，然後 **Open**
+3. 首次開啟會自動 reimport，等待完成（可能需時 5–15 分鐘）
+4. 若出現 "Safe Mode" 警告 → 選 **Ignore**，讓 Unity 嘗試正常開啟
+
+### 11.5 步驟四：Package Manager 確認
+
+開啟後在 Unity Editor → **Window → Package Manager** 確認以下 package 已安裝：
+
+| Package | 版本 |
+|---------|------|
+| com.unity.render-pipelines.universal | 視 GraphicsSettings |
+| com.unity.textmeshpro | 3.0.7 |
+| com.unity.2d.sprite | 1.0.0 |
+| com.atteneder.gltfast | 6.14.1 |
+| com.ivanmurzak.unity.mcp | 0.65.0 |
+| Coplay | git beta |
+
+如有 package 紅色警告，在 Package Manager 按 **Reinstall** 或 **Update**。
+
+### 11.6 步驟五：Python MediaPipe Pose Server（原型模式）
+
+**只在沒有 Kinect 硬件時需要此步驟。**
+
+```bash
+# 建立 virtual environment（推薦）
+python -m venv venv
+venv\Scripts\activate      # Windows
+
+# 安裝依賴
+pip install mediapipe opencv-python
+
+# 啟動 pose server
+python pose_server.py --show
+```
+
+預設監聽 UDP port **5005**，Unity PoseReceiver 同樣指向 `127.0.0.1:5005`。
+`--show` 參數會開啟 webcam 預覽視窗方便 debug。
+
+### 11.7 步驟六：開啟場景與執行順序
+
+1. 在 Unity Project 面板打開 `Assets/FOOTBALL GUARD INTERACTIVE.unity`
+2. 確認 Hierarchy 中以下物件存在：
+   - `GAME_MANAGER` → `GameManager.cs`
+   - `Goalkeeper` → 左右手套
+   - `BodySourceManager` → Kinect / PoseReceiver 輸入
+   - `AgencyArtCanvas`（可暫時停用）
+3. 按 **Play** 測試
+
+### 11.8 步驟七：音效素材手動拖入（SFX）
+
+由於音效 wav 未上傳至 git（容量問題），需手動：
+
+1. 準備兩個 `.wav` 音效檔：`save_sfx.wav`、`combo_sfx.wav`
+2. 拖入 `Assets/` 任意位置
+3. 在 Hierarchy 選 `GAME_MANAGER` → Inspector → **ScoreUI (Script)** → **Save FX - Audio** 欄位 → 拖入對應 wav
+
+### 11.9 常見問題 (Troubleshooting)
+
+| 問題 | 解決 |
+|------|------|
+| 開啟後大量 compile error | 確認 Unity 版本完全一致（2022.3.62f1）；若仍有錯，刪除 `Library/` 資料夾後重新打開 |
+| `NullReferenceException: PoseReceiver` | 確認 `pose_server.py` 已在 Run；或切換 Input Source 為 Kinect |
+| Kinect 無法偵測 | 確認 Kinect SDK 2.0 已安裝；Device Manager 能看到 Kinect |
+| 手套不跟隨 | 檢查 `HandFollow.cs` Inspector 中 `PoseReceiver` 欄位是否已 assign |
+| 球生成後即得分 | 確認 `MissZone` Z 位置為 `-6`，`Ball.cs` 的 `armed` delay 正常 |
+| AgencyArtCanvas 擋住 3D 場景 | 在 Hierarchy 停用 `AgencyArtCanvas` GameObject |
+
+### 11.10 Git 常用指令（日常更新）
+
+```bash
+# 拉最新代碼
+git pull origin main
+
+# 提交修改
+git add -A
+git commit -m "描述你的修改"
+git push origin main
+```

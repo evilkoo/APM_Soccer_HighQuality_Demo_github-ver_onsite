@@ -914,7 +914,18 @@ public class ScoreUI : MonoBehaviour
     void DrawCalibrationOverlay(PoseReceiver pr)
     {
         float W = Screen.width, H = Screen.height;
+
+        // ── Guided two-point vertical calibration overlay (大字指示 + 對位 bar + 倒數) ──
+        var gmCalib = GameManager.Instance;
+        if (gmCalib != null && gmCalib.enableGuidedVerticalCalibration
+            && gmCalib.calibStep != GameManager.CalibStep.Idle)
+        {
+            DrawGuidedCalibrationOverlay(gmCalib, W, H);
+            return;
+        }
+
         GUI.Label(new Rect(0, H * 0.24f, W, 120), "CALIBRATING PLAYER", _big);
+
 
         string headlineZh = "請站在玩家區，雙手保持穩定";
         string headlineEn = "Stand in the player zone and hold both hands steady";
@@ -969,6 +980,89 @@ public class ScoreUI : MonoBehaviour
             GUI.Label(new Rect(0, barY + 70f, W, 36f),
                 $"Samples: {pr.calibrationCollectedSamples}   Jitter: {pr.measuredKinectJitter:0.0000}   Direct Z: {pr.measuredPlayerDistanceMeters:0.00}m", _small);
     }
+
+    // ──────────────────────────────────────────────────────────────
+    // Guided two-point vertical calibration — 大字指示 + 對位 bar + 倒數
+    // ──────────────────────────────────────────────────────────────
+    void DrawGuidedCalibrationOverlay(GameManager gm, float W, float H)
+    {
+        // Dim the whole screen so the instruction reads clearly on the LED wall.
+        var oldCol = GUI.color;
+        GUI.color = new Color(0f, 0f, 0f, 0.55f);
+        GUI.DrawTexture(new Rect(0, 0, W, H), _whiteTex);
+        GUI.color = oldCol;
+
+        string bigZh, bigEn, hintZh;
+        Color accent;
+        bool isDone = gm.calibStep == GameManager.CalibStep.Done;
+
+        switch (gm.calibStep)
+        {
+            case GameManager.CalibStep.LowAnchor:
+                bigZh  = "請放鬆，雙手自然垂下";
+                bigEn  = "RELAX — drop both hands down";
+                hintZh = "保持唔好郁，偵測緊你最低位置…";
+                accent = timerNormal;
+                break;
+            case GameManager.CalibStep.HighAnchor:
+                bigZh  = "雙手用力舉到最高！";
+                bigEn  = "REACH UP — as high as you can!";
+                hintZh = "再高啲！偵測緊你最高位置…";
+                accent = accentGold;
+                break;
+            default: // Done
+                bigZh  = "校準完成";
+                bigEn  = "READY!";
+                hintZh = "準備開波…";
+                accent = accentGreen;
+                break;
+        }
+
+        // Step label (STEP 1/2)
+        if (!isDone)
+        {
+            int stepNum = gm.calibStep == GameManager.CalibStep.LowAnchor ? 1 : 2;
+            GUI.Label(new Rect(0, H * 0.20f, W, 50),
+                $"校準 STEP {stepNum} / 2",
+                Style(34, FontStyle.Bold, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.8f)));
+        }
+
+        // Big bilingual instruction (pulse on Done)
+        float pulse = isDone ? (1f + Mathf.Sin(Time.time * 14f) * 0.06f) : 1f;
+        int bigFs = Mathf.RoundToInt(72 * pulse);
+        GUI.Label(new Rect(0, H * 0.30f, W, bigFs * 1.6f), bigZh,
+            Style(bigFs, FontStyle.Bold, TextAnchor.MiddleCenter, accent));
+        GUI.Label(new Rect(0, H * 0.44f, W, 56), bigEn,
+            Style(34, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white));
+
+        if (isDone)
+        {
+            GUI.color = oldCol;
+            return;
+        }
+
+        // Alignment / sampling progress bar (對位 bar)
+        float pct  = Mathf.Clamp01(gm.calibStepProgress01);
+        float barW = Mathf.Min(720f, W * 0.6f);
+        float barH = 36f;
+        float barX = (W - barW) * 0.5f;
+        float barY = H * 0.56f;
+        _readyFillTex.SetPixel(0, 0, accent); _readyFillTex.Apply();
+        GUI.DrawTexture(new Rect(barX, barY, barW, barH), _readyBgTex);
+        GUI.DrawTexture(new Rect(barX, barY, barW * pct, barH), _readyFillTex);
+
+        // Countdown seconds (倒數)
+        float secsLeft = Mathf.Max(0f, gm.calibStepTimeLeft);
+        GUI.Label(new Rect(barX, barY + barH + 6f, barW, 50f),
+            $"{Mathf.CeilToInt(secsLeft)}",
+            Style(40, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white));
+
+        GUI.Label(new Rect(0, barY + barH + 56f, W, 36f), hintZh,
+            Style(22, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(1f, 1f, 1f, 0.85f)));
+
+        GUI.color = oldCol;
+    }
+
 
     // ──────────────────────────────────────────────────────────────
     // C. End Card — Trophy bounce-in / float / wiggle

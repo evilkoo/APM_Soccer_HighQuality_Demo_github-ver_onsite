@@ -1,4 +1,3 @@
----
 title: The Smart Goal Keeper — ONLY GLOVE VER GDD & GAMEPLAN
 date: 2026-06-01
 tags: [GDD, Interactive-Installation, Kinect, Unity, ONLY-GLOVE, GamePlan]
@@ -272,7 +271,43 @@ Playing 狀態使用一個 playClock（從 0 累加到 49s，對應流程表 11-
 
 ## 10. 變更日誌 (Changelog)
 
+  - [2026-06-11e] — 修引導校準 playmode OFF + bounding box 左右翻轉 toggle
+      - Bug：guided calibration 之前綁死喺 Kinect-only 嘅 `ShouldRunStartupCalibration()`（`#if KINECT_UNITY_PLUGIN` 未定義時 return false），令 `calibStep` 永遠 Idle、校準唔啟動。`GameManager.StartRound()` 解耦：只要 `enableGuidedVerticalCalibration` + `PoseReceiver` 存在就行 guided 序列，唔再依賴 body-bounds 校準。
+      - `HandFollow.cs` bounding box 加 `boundingBoxFlipX`(預設true，修正左右調轉) / `boundingBoxFlipY` toggle，現場一鍵反軸。
+
+  - [2026-06-11d] — ONSITE 龍門 Bounding Box 直接映射（解決太高/太低/太左右 + 唔夠 smooth）
+
+      - 根因：onsite 算完 normalized 後仲再經 viewport 射線 → ×reachScale → ×trackingRangeMultiplier → clamp，層層相乘令手套飛出龍門界限、又難控制。
+      - `HandFollow.cs` 新增 `useGoalBoundingBox`、`goalBoundsWidth`(6)、`goalBoundsHeight`(3.5)、`clampToGoalBounds`(預設關，唔 lock 死)。開咗就 `world = goalCenter + (norm-0.5)*W/H`，直接對應龍門框，跳過 viewport/reachScale/trackingRangeMultiplier，照行 `Vector3.Lerp(trackingSmoothing)` 平滑 → 更穩定。
+      - 各人尺寸自動適配照舊：X 用 `useBodyRelativeXMapping`（觀測兩手 span）、Y 用兩點校準（垂手=底/舉手=頂）。Inspector W=6/H=3.5 對齊 LED 龍門，按實際龍門 mesh 微調。
+      - 現場開機：兩隻手套剔 `Use Onsite Calibration` + `Use Goal Bounding Box`，set W/H；smooth 用 `trackingSmoothing`(10~18)。守則合規：純新增、零回滾。
+
+  - [2026-06-11c] — 引導式兩點垂直校準（解決手動調參數永遠唔平衡）
+
+      - 根因：autoRange 只錄最高點、最低點寫死 0.5(肩膊)，高炒下低位被壓，整條映射斜率永遠錯 → 手動 slider 修頂崩底、修底崩頂。
+      - 解法：玩家做兩個極端動作，系統錄真實低/高錨點，運行時 `InverseLerp(low, high)`，頭尾鎖死、中間線性，數學保證平衡，大人細路各自量程。
+      - `GameManager.cs`：新增 `enableGuidedVerticalCalibration`、`calibLowAnchorDuration`(預設2s)、`calibHighAnchorDuration`(預設2s)、`calibDoneFlashDuration`，公開 `calibStep / calibStepProgress01 / calibStepTimeLeft`。`UpdateGuidedVerticalCalibration()` 跑 STEP1 垂手→STEP2 舉手→Done→Countdown，每幀餵 `HandFollow.CaptureCalibrationSample()`，完成 `LockCalibration()`。
+      - `HandFollow.cs`：新增 `ActiveHands` 註冊、`CaptureCalibrationSample()`、`LockCalibration()`、`ResetCalibration()`、`calibAnchorMargin`(頂底 buffer)、hotkey `C` 重新校準。鎖定後 `ApplyOnsiteCompensation` 改用 `InverseLerp(_calibLowAnchor,_calibHighAnchor)`；未鎖定 fallback 返 autoRange。保留 `onsiteVerticalReachScale / verticalCenterShift` 做校準後微調。
+      - `ScoreUI.cs`：`DrawGuidedCalibrationOverlay()` 引導畫面 — STEP 大字中英指示（垂手藍 / 舉手金 / 完成綠脈動）+ 對位進度 bar + 秒數倒數 + 全屏 dim。
+      - 時長共 4 秒（2+2），Inspector 可調；只 Kinect 模式生效，滑鼠/UDP 自動 bypass。守則合規：全部新增、零回滾。
+
+  - [2026-06-11b] — ONSITE 垂直活動範圍 (Y-Range) 撐開（現場：左右完美、上下被壓窄）
+
+      - `HandFollow.cs` ONSITE 區塊新增 `onsiteVerticalReachScale`(0.5~5, 預設 1.5) 同 `verticalCenterShift`(-2~2, 預設 0)。
+      - `ApplyOnsiteCompensation()`：喺 autoRange 算出 0~1 之後，以 0.5(肩膊)為中心撐開 `finalY = ((finalY-0.5)*onsiteVerticalReachScale)+0.5+verticalCenterShift`，令玩家舉手更易到龍門頂、放低更易到地面；最後維持 `Clamp01` 防飛出天花板。
+      - 唔影響平滑度（只改目標值，`Vector3.Lerp(trackingSmoothing)` 照行）；命名用 `onsiteVerticalReachScale` 避開既有 `verticalReachScale`。現場調法：撐唔夠 → 調大 `onsiteVerticalReachScale`(2.0~2.5)，整體偏低 → `verticalCenterShift` +0.1~0.2。
+
+  - [2026-06-11] — ONSITE 高炒(45°)畸變補償 + 大人細路自動適配系統（現場救火）
+
+      - 問題：現場 Kinect 高炒安裝（高度差 >3m、約 45° 向下拍 2.19m 處玩家），玩家舉手嘅 Y 軸變化被壓成 Z 軸（向鏡頭靠近），導致手套舉唔到龍門頂。
+      - `PoseReceiver.cs`：**純新增**唯讀欄位 `leftWristZ / rightWristZ / leftWristRawY / rightWristRawY / shoulderRawY / hasOnsiteRawJoints`（camera-space raw 關節）。喺現有 Kinect 解析段順手填入，唔郁原有 `wrist01` / 校準 / 穩定化邏輯。UDP/MediaPipe 路徑會 set `hasOnsiteRawJoints=false`，令滑鼠/UDP 測試自動 bypass。
+      - `HandFollow.cs`：**純新增** ONSITE 區塊：`useOnsiteCalibration`(總開關)、`onsiteMultiplierX/Y`、`zToYCompensation`、`onsiteOffsetX/Y`、`trackingSmoothing`、`autoRange`、`autoRangeMinReach`、`autoRangeExpandLerp`。
+      - 新增 `ApplyOnsiteCompensation()`：`compensatedY = (wristY - shoulderY) + (wristZ * zToYCompensation)`，把向前伸手深度偷返畀舉高高度；身體相對（手腕減肩膊）令大人細路通用；`autoRange` 把玩家「舉到最高」歸一化為龍門頂(1.0)、肩膊為龍門中(0.5)，量程持續擴張。最終座標用 `Vector3.Lerp(trackingSmoothing)` 平滑濾噪。
+      - 守則合規：全部新增、零回滾；ONSITE 係疊加層，一個掣可開可關，只在 Kinect 模式生效，唔影響已調好嘅 `useBodyRelativeXMapping` / `smoothing` / velocity tilt / wrist roll。
+      - 補登記（之前未記）：各頁面絕對排版解綁 + 場景大導播工具（`VisualStateManager`）。
+
   - [2026-06-10] — Combo FX、Save burst FX、Scoring fix、GDD 移機指南
+
       - `ScoreUI.cs`：加入 `TriggerComboPopup()`（Combo 數字浮現在球的碰撞世界座標）、`DrawBursts()`（8 射線爆發）、`DrawFloatingCombos()`、`showFixedComboDisplay` toggle、AudioClip/AudioSource 欄位及 Awake() 自動建立 AudioSource。
       - `Ball.cs`：在 `TriggerScorePopup()` 之後補加 `scoreUI.TriggerComboPopup(contactPt, gm.combo)`。
       - `NpcKickerSprite.cs`：修正裝飾球世界空間追蹤（no parent）。

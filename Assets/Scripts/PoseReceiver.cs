@@ -172,6 +172,23 @@ public class PoseReceiver : MonoBehaviour
     public bool isVisible = false;
     public float lastPacketTime = 0f;
 
+    // ── ONSITE high-mount distortion compensation data (read-only) ──────────
+    // Camera-space raw joint data exposed for HandFollow's onsite Z->Y compensation
+    // and adult/child body-relative mapping. Only populated when Kinect drives the pose.
+    [Header("ONSITE Kinect raw joints (read-only)")]
+    [Tooltip("True when the raw camera-space joint data below is valid (Kinect mode only).")]
+    public bool hasOnsiteRawJoints = false;
+    [Tooltip("Camera-space depth (Z, metres) of the left/right wrist. Larger = farther from Kinect.")]
+    public float leftWristZ = 0f;
+    public float rightWristZ = 0f;
+    [Tooltip("Camera-space vertical height (Y, metres) of the left/right wrist.")]
+    public float leftWristRawY = 0f;
+    public float rightWristRawY = 0f;
+    [Tooltip("Camera-space vertical height (Y, metres) of the SpineShoulder joint — the body-relative reference.")]
+    public float shoulderRawY = 0f;
+
+
+
     [Header("Startup calibration status (read-only)")]
     public StartupCalibrationState calibrationState = StartupCalibrationState.Idle;
     [Range(0f, 1f)] public float calibrationProgress01 = 0f;
@@ -518,11 +535,14 @@ public class PoseReceiver : MonoBehaviour
             return false;
 
         _hasNew = false;
+        // UDP / MediaPipe carries no camera-space depth; onsite Z->Y compensation is Kinect-only.
+        hasOnsiteRawJoints = false;
         ApplyPose(new Vector2(_lx, _ly), new Vector2(_rx, _ry), _vis,
             _hasElbow ? new Vector2(_lex, _ley) : (Vector2?)null,
             _hasElbow ? new Vector2(_rex, _rey) : (Vector2?)null);
         lastPacketTime = Time.time;
         return true;
+
     }
 
     void ApplyPose(Vector2 leftWrist, Vector2 rightWrist, bool visible, Vector2? leftElbow, Vector2? rightElbow, float? smoothingOverride = null)
@@ -635,6 +655,17 @@ public class PoseReceiver : MonoBehaviour
         float liveBottomY = spineBase.Position.Y - kinectBottomPadding;
         if (liveTopY <= liveBottomY)
             liveTopY = liveBottomY + 0.5f;
+
+        // ── ONSITE: expose raw camera-space joint data for HandFollow Z->Y compensation ──
+        // These are the player's real left/right wrists as Kinect labels them (pre mirror/swap).
+        // HandFollow re-selects the correct one using the same usePlayerRight logic.
+        leftWristRawY = wristLeft.Position.Y;
+        rightWristRawY = wristRight.Position.Y;
+        leftWristZ = wristLeft.Position.Z;
+        rightWristZ = wristRight.Position.Z;
+        shoulderRawY = spineShoulder.Position.Y;
+        hasOnsiteRawJoints = true;
+
 
         if (IsCalibrationRunning)
         {

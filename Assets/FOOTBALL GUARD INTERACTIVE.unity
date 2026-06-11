@@ -652,14 +652,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   autoConfigured: 1
   inputSource: 2
-  bodySourceManager: {fileID: 0}
+  bodySourceManager: {fileID: 1785550181}
   port: 5005
   kinectHorizontalPadding: 0.411
   kinectTopPadding: 0.153
   kinectBottomPadding: 0.2
   mirrorKinectHorizontal: 1
   swapKinectHands: 0
-  maxKinectStepPerFrame: 0.23
+  maxKinectStepPerFrame: 0.314
   enableStartupCalibration: 1
   useLedWallMountCalibrationBase: 1
   ledWallWidthMeters: 6
@@ -698,21 +698,27 @@ MonoBehaviour:
   logCalibrationHotkey: 284
   logKinectHandDebug: 1
   debugLogInterval: 0.25
-  smoothing: 0.591
-  kinectJitterDeadZone: 0.002
-  kinectTeleportDistance: 0.234
+  smoothing: 0.778
+  kinectJitterDeadZone: 0.018
+  kinectTeleportDistance: 0.283
   stabilizeCloseHands: 1
-  closeHandsDistanceThreshold: 0.27
-  closeHandsSwapBias: 0.0364
-  closeHandsExtraSmoothing: 0.95
-  closeHandsStepMultiplier: 0.5
-  leftWrist01: {x: 0.67688525, y: 0.99999994}
-  rightWrist01: {x: 0.43776357, y: 1}
-  leftElbow01: {x: 0.6589948, y: 1}
-  rightElbow01: {x: 0.5632644, y: 1}
+  closeHandsDistanceThreshold: 0.284
+  closeHandsSwapBias: 0.0346
+  closeHandsExtraSmoothing: 1
+  closeHandsStepMultiplier: 0.251
+  leftWrist01: {x: 0.52391475, y: 0.9999383}
+  rightWrist01: {x: 0.32434288, y: 0.9997183}
+  leftElbow01: {x: 0.54118985, y: 0.9999999}
+  rightElbow01: {x: 0.28413254, y: 0.99999887}
   hasElbows: 1
   isVisible: 1
-  lastPacketTime: 164.11664
+  lastPacketTime: 291.92865
+  hasOnsiteRawJoints: 0
+  leftWristZ: 0
+  rightWristZ: 0
+  leftWristRawY: 0
+  rightWristRawY: 0
+  shoulderRawY: 0
   calibrationState: 2
   calibrationProgress01: 1
   calibrationCollectedSamples: 750
@@ -1379,25 +1385,44 @@ MonoBehaviour:
   side: 1
   autoConfigured: 1
   depthZ: 0
-  horizontalGain: 3.2
-  verticalGain: 1.82
+  horizontalGain: 3.45
+  verticalGain: 1.9
   useGoalSpace: 1
-  goalCenter: {fileID: 0}
+  goalCenter: {fileID: 952930355}
   playWidth: 6
   playHeight: 3.5
   goalFrontOffset: 0
   verticalCenter: 0
-  horizontalReachScale: 2
-  verticalReachScale: 1.3
+  horizontalReachScale: 1.002
+  verticalReachScale: 0.997
   clampToPlayZone: 0
   useCameraViewportGoalMapping: 1
-  spreadBoost: 0
+  spreadBoost: 0.12
   useBodyRelativeXMapping: 1
   bodyCenterFollow: 1
   bodyCenterDeadZone: 0.02
   minBodyHalfSpan01: 0.12
   maxBodyHalfSpan01: 0.28
   bodySeparationGain: 1
+  useOnsiteCalibration: 1
+  onsiteMultiplierX: 1.68
+  onsiteMultiplierY: 1.6
+  zToYCompensation: 2.43
+  onsiteOffsetX: -0.04
+  onsiteOffsetY: -0.13
+  trackingSmoothing: 15
+  autoRange: 1
+  autoRangeMinReach: 0.25
+  autoRangeExpandLerp: 0.25
+  onsiteVerticalReachScale: 1.56
+  verticalCenterShift: 0.02
+  useGoalBoundingBox: 1
+  goalBoundsWidth: 4.68
+  goalBoundsHeight: 3.5
+  clampToGoalBounds: 0
+  boundingBoxFlipX: 1
+  boundingBoxFlipY: 1
+  sideReachYLift: 0.821
   mirrorX: 1
   maxTiltDeg: 24
   tiltSpeed: 20
@@ -1411,6 +1436,8 @@ MonoBehaviour:
   visualPositionOffset: {x: 0, y: 0, z: 0}
   visualRotationOffset: {x: 0, y: 0, z: 0}
   trackingRangeMultiplier: 1
+  calibAnchorMargin: 0.05
+  recalibrateKey: 99
 --- !u!4 &408686736 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4134512129700540768, guid: b14fcf2af2250d647943a77d708e8468, type: 3}
@@ -3232,7 +3259,7 @@ Transform:
   m_GameObject: {fileID: 952930354}
   serializedVersion: 2
   m_LocalRotation: {x: 0.0056722527, y: 0, z: 0, w: 0.99998397}
-  m_LocalPosition: {x: -0.42, y: -2.5, z: 26.11}
+  m_LocalPosition: {x: -0.42, y: -2.76, z: 24.82}
   m_LocalScale: {x: 8.73, y: 8.73, z: 8.73}
   m_ConstrainProportionsScale: 1
   m_Children: []
@@ -5856,6 +5883,7 @@ GameObject:
   - component: {fileID: 1797233328}
   - component: {fileID: 1797233327}
   - component: {fileID: 1797233329}
+  - component: {fileID: 1797233330}
   m_Layer: 0
   m_Name: GAME_MANAGER
   m_TagString: Untagged
@@ -5878,9 +5906,9 @@ MonoBehaviour:
   ballPrefab: {fileID: 246901991642168618, guid: 24d77490579ffbb4886efd20c3cc38c2, type: 3}
   spawnPoint: {fileID: 1928326381}
   goalCenter: {fileID: 952930355}
-  goalHalfW: 3.2
-  goalMinH: 0.26
-  goalMaxH: 3.4
+  goalHalfW: 2.8
+  goalMinH: 0.2
+  goalMaxH: 3.35
   tutorialFlightTime: 2
   tutorialInterval: 3.5
   basicFlightTime: 1.7
@@ -5892,13 +5920,13 @@ MonoBehaviour:
   finalFlightTime: 1
   finalInterval: 1.5
   finalDoubleFire: 1
-  originSpreadX: 1.8
+  originSpreadX: 0.72
   originSpreadZ: 1
   cornerShotChance: 0.45
   cornerBias: 0.852
   chipShotChance: 0
   driverShotChance: 0
-  crossShotChance: 0.5
+  crossShotChance: 0.672
   crossShotOffsetX: 3
   crossShotTargetOpposite: 1
   crossShotFlightMul: 0.85
@@ -6061,6 +6089,69 @@ MonoBehaviour:
   bgDark: {r: 0, g: 0, b: 0, a: 0.55}
   timerNormal: {r: 0.2, g: 0.7, b: 1, a: 1}
   timerUrgent: {r: 1, g: 0.20946634, b: 0.0990566, a: 1}
+--- !u!114 &1797233330
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1797233326}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e442e2de9141d646890b9fcb95e5cb3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  roundDuration: 49
+  countdownDuration: 3
+  scoreCheckDuration: 1.5
+  forceNameInput: 0
+  resultShowDuration: 10
+  allowResultHandsUpRestart: 1
+  resultRestartArmDelay: 1.5
+  tutorialEnd: 5
+  basicRallyEnd: 19
+  advancedEnd: 31
+  specialBallsEnd: 39
+  readyHoldDuration: 1.5
+  handsUpScreenThreshold: 0.4
+  wristAboveElbowMargin: 0.03
+  requireStartupCalibration: 1
+  calibrationTimeout: 5
+  allowRoundStartWhenCalibrationFails: 1
+  enableGuidedVerticalCalibration: 1
+  calibLowAnchorDuration: 2
+  calibHighAnchorDuration: 2
+  calibDoneFlashDuration: 0.723
+  calibStep: 0
+  calibStepProgress01: 0
+  calibStepTimeLeft: 0
+  enableDebugReadySimulation: 1
+  debugReadyKey: 114
+  pointsNormal: 10
+  pointsGold: 50
+  pointsSpin: 20
+  nameInputDuration: 10
+  defaultPlayerName: AAAA
+  autoCreateMissZone: 1
+  missZoneZ: -6
+  missZoneSize: {x: 8, y: 5}
+  missZoneDepth: 0.3
+  state: 0
+  score: 0
+  saves: 0
+  misses: 0
+  combo: 0
+  maxCombo: 0
+  timeRemaining: 49
+  playClock: 0
+  countdownRemaining: 0
+  currentPlayerName: AAAA
+  onRoundStart:
+    m_PersistentCalls:
+      m_Calls: []
+  onRoundEnd:
+    m_PersistentCalls:
+      m_Calls: []
 --- !u!1001 &1809687582
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7014,25 +7105,44 @@ MonoBehaviour:
   side: 0
   autoConfigured: 1
   depthZ: 0
-  horizontalGain: 3.2
-  verticalGain: 2.17
+  horizontalGain: 3.45
+  verticalGain: 1.9
   useGoalSpace: 1
-  goalCenter: {fileID: 0}
+  goalCenter: {fileID: 952930355}
   playWidth: 6
   playHeight: 3.5
   goalFrontOffset: 0
   verticalCenter: 0
-  horizontalReachScale: 2
-  verticalReachScale: 1.3
+  horizontalReachScale: 1.002
+  verticalReachScale: 0.997
   clampToPlayZone: 0
   useCameraViewportGoalMapping: 1
-  spreadBoost: 0
+  spreadBoost: 0.12
   useBodyRelativeXMapping: 1
   bodyCenterFollow: 1
   bodyCenterDeadZone: 0.02
   minBodyHalfSpan01: 0.12
   maxBodyHalfSpan01: 0.28
   bodySeparationGain: 1
+  useOnsiteCalibration: 1
+  onsiteMultiplierX: 1.68
+  onsiteMultiplierY: 1.56
+  zToYCompensation: 2.43
+  onsiteOffsetX: -0.13
+  onsiteOffsetY: -0.34
+  trackingSmoothing: 15
+  autoRange: 1
+  autoRangeMinReach: 0.25
+  autoRangeExpandLerp: 0.25
+  onsiteVerticalReachScale: 1.5
+  verticalCenterShift: 0
+  useGoalBoundingBox: 1
+  goalBoundsWidth: 4.68
+  goalBoundsHeight: 3.5
+  clampToGoalBounds: 0
+  boundingBoxFlipX: 1
+  boundingBoxFlipY: 1
+  sideReachYLift: 0.155
   mirrorX: 1
   maxTiltDeg: 24
   tiltSpeed: 15
@@ -7046,6 +7156,8 @@ MonoBehaviour:
   visualPositionOffset: {x: 0, y: 0, z: 0}
   visualRotationOffset: {x: 0, y: 0, z: 0}
   trackingRangeMultiplier: 1
+  calibAnchorMargin: 0.05
+  recalibrateKey: 99
 --- !u!135 &2018877621
 SphereCollider:
   m_ObjectHideFlags: 0

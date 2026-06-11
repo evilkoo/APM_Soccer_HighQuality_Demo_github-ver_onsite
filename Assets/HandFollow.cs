@@ -78,9 +78,56 @@ public class HandFollow : MonoBehaviour
     [Tooltip("Scale applied to the observed left/right hand spacing before clamping.")]
     [Range(0.5f, 2f)] public float bodySeparationGain = 1.0f;
 
+    [Header("=== ONSITE KINECT CALIBRATION ===")]
+    [Tooltip("總開關：開啟高炒(45°高位)畸變補償系統。只在 Kinect 模式 + 有 raw 關節數據時生效；滑鼠/UDP 測試會自動 bypass。")]
+    public bool useOnsiteCalibration = false;
+    [Tooltip("左右移動放大倍率")]
+    [SerializeField, Range(0.1f, 10f)] float onsiteMultiplierX = 2.0f;
+    [Tooltip("上下移動放大倍率（autoRange 關閉時使用）")]
+    [SerializeField, Range(0.1f, 10f)] float onsiteMultiplierY = 3.5f;
+    [Tooltip("【關鍵】將 Z 軸向前伸的動作，轉換為 Y 軸向上舉的高度。高炒角度下，舉手會被壓成向前伸，呢個掣把佢偷返畀高度。")]
+    [SerializeField, Range(0f, 5f)] float zToYCompensation = 1.5f;
+    [Tooltip("X 軸中心強制偏移")]
+    [SerializeField, Range(-5f, 5f)] float onsiteOffsetX = 0f;
+    [Tooltip("Y 軸中心強制偏移 (預設拉高或壓低)")]
+    [SerializeField, Range(-5f, 5f)] float onsiteOffsetY = 0f;
+    [Tooltip("防手震平滑度 (數值越大越平滑、跟手越快；用 Vector3.Lerp 過濾遠距離噪點)")]
+    [SerializeField, Range(1f, 30f)] float trackingSmoothing = 15f;
+    [Header("ONSITE — 大人細路自動適配")]
+    [Tooltip("動態範圍歸一化：用『手腕相對肩膊高度』而非絕對位置，並把玩家『舉到最高』設為龍門頂(1.0)、膊頭設為龍門中(0.5)。大人細路通用。")]
+    public bool autoRange = true;
+    [Tooltip("autoRange 量程的最小值（避免玩家未舉手時除以極細數而失控）。單位：相對高度。")]
+    [SerializeField, Range(0.05f, 2f)] float autoRangeMinReach = 0.25f;
+    [Tooltip("autoRange 量程擴張速度（玩家舉得更高時，最高點更新嘅快慢）。")]
+    [SerializeField, Range(0.001f, 1f)] float autoRangeExpandLerp = 0.25f;
+    [Tooltip("垂直活動範圍縮放 (數值越大，上下移動越輕鬆)。以肩膊(0.5)為中心同時向更高同更低撐開。")]
+    [SerializeField, Range(0.5f, 5f)] float onsiteVerticalReachScale = 1.5f;
+    [Tooltip("垂直中心點位移 (正數往上提，負數往下拉)。")]
+    [SerializeField, Range(-2f, 2f)] float verticalCenterShift = 0f;
+
+    [Header("ONSITE — 龍門 Bounding Box 直接映射")]
+    [Tooltip("開咗就用簡單龍門框直接映射：normalized(0~1) 直接對應龍門闊高，唔再經 viewport / reachScale / trackingRangeMultiplier 嗰堆相乘，解決太高/太低/太左右 + 更穩定。")]
+    public bool useGoalBoundingBox = false;
+    [Tooltip("龍門框實際闊度 (world units)。手套左右最大移動範圍 = 呢個值。對齊 LED 龍門寬 (~6m)。")]
+    [SerializeField, Range(0.5f, 20f)] float goalBoundsWidth = 6f;
+    [Tooltip("龍門框實際高度 (world units)。手套上下最大移動範圍 = 呢個值。對齊 LED 龍門高 (~3.5m)。")]
+    [SerializeField, Range(0.5f, 12f)] float goalBoundsHeight = 3.5f;
+    [Tooltip("是否硬性夾住喺龍門框內 (預設關 = 唔 lock 死，手套可以略為超出框邊；開咗就完全鎖死唔出界)。")]
+    public bool clampToGoalBounds = false;
+    [Tooltip("左右翻轉 (如果左右手套調轉咗，剔呢個)。")]
+    public bool boundingBoxFlipX = true;
+    [Tooltip("上下翻轉 (如果上下調轉咗，剔呢個)。")]
+    public bool boundingBoxFlipY = false;
+    [Tooltip("側邊 Y 補償：當手離開中心越遠，自動補返少少 Y 上去，抵消橫伸時手腕自然下降 (45度高炒軸耦合補償)。")]
+    [SerializeField, Range(0f, 1f)] float sideReachYLift = 0f;
+
+
+
     [Header("Mirror")]
+
     [Tooltip("Flip horizontal axis — turn ON for webcam mirror view (move right hand right, on-screen hand moves right).")]
     public bool mirrorX = true;
+
 
     [Header("Velocity tilt")]
     [Range(0f, 45f)] public float maxTiltDeg = 30f;
@@ -125,16 +172,101 @@ public class HandFollow : MonoBehaviour
     Vector3    _childBasePos = Vector3.zero;        // child local position at Start (visual offset base)
     bool       _baseReady;
 
+    // ── ONSITE runtime state ──
+    float   _autoRangeMaxReach = 0f;       // largest Z-compensated (wristY - shoulderY) seen so far
+    bool    _hasOnsiteSmoothed = false;    // whether _onsiteSmoothedPos holds a valid value
+    Vector3 _onsiteSmoothedPos = Vector3.zero;
+
+    // ── Guided two-point vertical calibration state ──
+    // Registry so GameManager can feed samples to all active gloves during Calibrating.
+    public static readonly System.Collections.Generic.List<HandFollow> ActiveHands =
+        new System.Collections.Generic.List<HandFollow>();
+    bool  _calibLocked = false;            // true after both anchors captured + locked
+    bool  _calibHasLow = false, _calibHasHigh = false;
+    float _calibLowAnchor = 0f;            // compensatedY when hands hang down (=> goal bottom 0.0)
+    float _calibHighAnchor = 1f;           // compensatedY when reaching highest (=> goal top 1.0)
+    float _calibSampleLow = float.MaxValue;
+    float _calibSampleHigh = float.MinValue;
+    [Tooltip("校準時高/低錨點各自加嘅 buffer（相對量程比例），令玩家舉到盡/垂到盡都有少少空間到頂到底。")]
+    [SerializeField, Range(0f, 0.3f)] float calibAnchorMargin = 0.05f;
+    [Tooltip("重新校準 hotkey（場地調試用，會即時重置鎖定，下一局重新引導）。")]
+    [SerializeField] KeyCode recalibrateKey = KeyCode.C;
+
+
+
     // PlayerPrefs (shared, both hands use the same rotation + per-hand scale)
     const string PREF_X = "GloveRot_X";
     const string PREF_Y = "GloveRot_Y";
     const string PREF_Z = "GloveRot_Z";
+
+    void OnEnable()
+    {
+        if (!ActiveHands.Contains(this)) ActiveHands.Add(this);
+    }
+
+    void OnDisable()
+    {
+        ActiveHands.Remove(this);
+    }
+
+    // Compute the raw Z-compensated, shoulder-relative height for THIS hand.
+    // Returns false if no valid Kinect raw joints are available.
+    bool TryGetCompensatedY(PoseReceiver rx, out float compensatedY)
+    {
+        compensatedY = 0f;
+        if (rx == null || !rx.hasOnsiteRawJoints) return false;
+        bool usePlayerRight = (side == Side.Right) ^ mirrorX;
+        float rawWristY = usePlayerRight ? rx.rightWristRawY : rx.leftWristRawY;
+        float rawWristZ = usePlayerRight ? rx.rightWristZ    : rx.leftWristZ;
+        float shoulderY = rx.shoulderRawY;
+        compensatedY = (rawWristY - shoulderY) + (rawWristZ * zToYCompensation);
+        return true;
+    }
+
+    /// <summary>Called every frame by GameManager during a guided calibration step.
+    /// isLowStep = true records the hands-down (goal bottom) anchor; false records the reach-up (goal top) anchor.</summary>
+    public void CaptureCalibrationSample(bool isLowStep)
+    {
+        var rx = PoseReceiver.Instance;
+        if (!TryGetCompensatedY(rx, out float c)) return;
+        if (isLowStep) { if (c < _calibSampleLow)  _calibSampleLow  = c; _calibHasLow  = true; }
+        else           { if (c > _calibSampleHigh) _calibSampleHigh = c; _calibHasHigh = true; }
+    }
+
+    /// <summary>Lock the captured low/high anchors so runtime uses InverseLerp(low, high).</summary>
+    public void LockCalibration()
+    {
+        if (_calibHasLow && _calibHasHigh && _calibSampleHigh > _calibSampleLow + 0.001f)
+        {
+            float span = _calibSampleHigh - _calibSampleLow;
+            float margin = span * Mathf.Clamp01(calibAnchorMargin);
+            _calibLowAnchor  = _calibSampleLow  - margin;   // give a little room to reach the floor
+            _calibHighAnchor = _calibSampleHigh + margin;   // and the goal top
+            _calibLocked = true;
+            Debug.Log($"[HandFollow {side}] Calibration LOCKED: low={_calibLowAnchor:F3} high={_calibHighAnchor:F3} (raw {_calibSampleLow:F3}..{_calibSampleHigh:F3})");
+        }
+        else
+        {
+            _calibLocked = false;
+            Debug.LogWarning($"[HandFollow {side}] Calibration lock failed (low={_calibHasLow} high={_calibHasHigh} samples {_calibSampleLow:F3}..{_calibSampleHigh:F3}); falling back to autoRange.");
+        }
+    }
+
+    /// <summary>Clear locked calibration so the next guided pass re-captures (hotkey C).</summary>
+    public void ResetCalibration()
+    {
+        _calibLocked = false;
+        _calibHasLow = _calibHasHigh = false;
+        _calibSampleLow = float.MaxValue;
+        _calibSampleHigh = float.MinValue;
+    }
 
     // ─────────────────────────────────────────────────────────────────
     void Start()
     {
         _cam     = Camera.main;
         _prevPos = transform.position;
+
 
         // Wipe any stale cache from previous buggy versions
         PlayerPrefs.DeleteKey("GloveAutoRot");
@@ -306,7 +438,61 @@ public class HandFollow : MonoBehaviour
         return Mathf.Clamp01(mappedX);
     }
 
+    // ── ONSITE high-mount distortion compensation ────────────────────
+    // Replaces the normalized input with a Z->Y compensated, shoulder-relative,
+    // auto-ranged value. Designed for a Kinect mounted ~3m high at ~45° looking down,
+    // where raising a hand mostly registers as Z (toward camera) instead of Y (up).
+    Vector2 ApplyOnsiteCompensation(PoseReceiver rx, Vector2 norm)
+    {
+        // Pick the player-correct wrist using the same logic as GetDisplayWristNorm.
+        bool usePlayerRight = (side == Side.Right) ^ mirrorX;
+        float rawWristY = usePlayerRight ? rx.rightWristRawY : rx.leftWristRawY;
+        float rawWristZ = usePlayerRight ? rx.rightWristZ    : rx.leftWristZ;
+        float shoulderY = rx.shoulderRawY;
+
+        // "Steal" the forward-reach (Z) and give it back to height (Y).
+        // Body-relative: only how much higher than the shoulder the wrist is.
+        float compensatedY = (rawWristY - shoulderY) + (rawWristZ * zToYCompensation);
+
+        float finalY;
+        if (_calibLocked)
+        {
+            // ★ Two-point calibrated mapping (most accurate):
+            // hands-down anchor -> 0.0 (goal bottom), reach-up anchor -> 1.0 (goal top).
+            finalY = Mathf.InverseLerp(_calibLowAnchor, _calibHighAnchor, compensatedY);
+        }
+        else if (autoRange)
+        {
+            // Dynamic range normalization (adult/child agnostic):
+            // shoulder height -> 0.5 (goal middle), highest reach -> 1.0 (goal top).
+            if (compensatedY > _autoRangeMaxReach)
+                _autoRangeMaxReach = Mathf.Lerp(_autoRangeMaxReach, compensatedY, Mathf.Clamp01(autoRangeExpandLerp));
+
+            float reachSpan = Mathf.Max(autoRangeMinReach, _autoRangeMaxReach);
+            // 0 (at shoulder) -> 0.5 ; reachSpan (highest) -> 1.0 ; below shoulder -> toward 0.
+            finalY = 0.5f + 0.5f * (compensatedY / reachSpan);
+        }
+        else
+        {
+            finalY = 0.5f + compensatedY * onsiteMultiplierY;
+        }
+        finalY += onsiteOffsetY;
+
+
+        // ── Vertical range expander ──
+        // Scale around 0.5 (shoulder height) so increasing onsiteVerticalReachScale
+        // pushes the glove toward BOTH the goal top AND the floor, then shift overall.
+        finalY = ((finalY - 0.5f) * onsiteVerticalReachScale) + 0.5f + verticalCenterShift;
+
+        // X: amplify the already body-relative normalized X around centre, plus offset.
+        float finalX = 0.5f + (norm.x - 0.5f) * onsiteMultiplierX + onsiteOffsetX;
+
+        return new Vector2(Mathf.Clamp01(finalX), Mathf.Clamp01(finalY));
+
+    }
+
     void MaintainWorldScale()
+
     {
         var parent = transform.parent;
         if (parent == null)
@@ -412,16 +598,70 @@ public class HandFollow : MonoBehaviour
                 norm.x = (side == Side.Left)
                     ? Mathf.Clamp01(norm.x - spreadBoost)
                     : Mathf.Clamp01(norm.x + spreadBoost);
+
+            // ── ONSITE high-mount (45° "高炒") distortion compensation ──
+            // Kinect-only: replaces norm.x / norm.y with a Z->Y compensated,
+            // shoulder-relative, auto-ranged value so adults & kids both reach the goal top.
+            if (useOnsiteCalibration && rx.hasOnsiteRawJoints)
+                norm = ApplyOnsiteCompensation(rx, norm);
+
             havePose = true;
         }
         else return;
 
+
         if (!havePose) return;
 
         // ── Map to world position ──
-        if (useGoalSpace && goalCenter != null)
+        // ★ ONSITE Goal Bounding Box direct mapping (simplest & most stable):
+        // normalized 0~1 maps straight onto goal width/height. Skips viewport ray,
+        // reachScale and trackingRangeMultiplier so the glove can't fly past the goal
+        // edges. X auto-scales per body (bodyRelative), Y per player (two-point calib).
+        if (useGoalBoundingBox && useGoalSpace && goalCenter != null)
+        {
+            // Optional axis flips (boundingBoxFlipX corrects left/right swapped gloves).
+            float bx = boundingBoxFlipX ? (0.5f - norm.x) : (norm.x - 0.5f);
+            float by = boundingBoxFlipY ? (0.5f - norm.y) : (norm.y - 0.5f);
+
+            // 側邊 Y 補償 (抵消橫伸時手腕自然下降)
+            by += sideReachYLift * Mathf.Abs(norm.x - 0.5f) * 2f;
+
+            Vector3 boxTarget = new Vector3(
+                goalCenter.position.x + bx * goalBoundsWidth,
+                goalCenter.position.y + verticalCenter + by * goalBoundsHeight,
+                goalCenter.position.z);
+
+
+            // Keep the hand plane at the goal depth (same as legacy goalFrontOffset).
+            if (_cam != null)
+            {
+                Vector3 toCam = (_cam.transform.position - goalCenter.position).normalized;
+                if (toCam.sqrMagnitude > 0.001f)
+                    boxTarget += toCam * goalFrontOffset;
+            }
+
+            if (clampToGoalBounds)
+            {
+                float hw = goalBoundsWidth * 0.5f;
+                float hh = goalBoundsHeight * 0.5f;
+                boxTarget.x = Mathf.Clamp(boxTarget.x, goalCenter.position.x - hw, goalCenter.position.x + hw);
+                boxTarget.y = Mathf.Clamp(boxTarget.y,
+                    goalCenter.position.y + verticalCenter - hh,
+                    goalCenter.position.y + verticalCenter + hh);
+            }
+
+            // Smooth (same Vector3.Lerp pipeline as before).
+            if (IsFinite(boxTarget))
+            {
+                if (!_hasOnsiteSmoothed) { _onsiteSmoothedPos = boxTarget; _hasOnsiteSmoothed = true; }
+                _onsiteSmoothedPos = Vector3.Lerp(_onsiteSmoothedPos, boxTarget, Time.deltaTime * trackingSmoothing);
+                transform.position = _onsiteSmoothedPos;
+            }
+        }
+        else if (useGoalSpace && goalCenter != null)
         {
             float reachWidth = playWidth * Mathf.Max(0.1f, horizontalReachScale);
+
             float reachHeight = playHeight * Mathf.Max(0.1f, verticalReachScale);
 
             Vector3 target = goalCenter.position;
@@ -473,8 +713,26 @@ public class HandFollow : MonoBehaviour
                 target = goalCenter.position + disp;
             }
 
+            // ── ONSITE: Vector3.Lerp smoothing to filter long-distance Kinect noise ──
+            bool onsiteActive = useOnsiteCalibration && rx != null && rx.hasOnsiteRawJoints;
+            if (onsiteActive && IsFinite(target))
+            {
+                if (!_hasOnsiteSmoothed)
+                {
+                    _onsiteSmoothedPos = target;
+                    _hasOnsiteSmoothed = true;
+                }
+                _onsiteSmoothedPos = Vector3.Lerp(_onsiteSmoothedPos, target, Time.deltaTime * trackingSmoothing);
+                target = _onsiteSmoothedPos;
+            }
+            else
+            {
+                _hasOnsiteSmoothed = false;
+            }
+
             transform.position = target;
         }
+
         else
         {
             // Legacy screen-space mapping via camera unprojection
@@ -557,7 +815,17 @@ public class HandFollow : MonoBehaviour
             PlayerPrefs.Save();
             Debug.Log("[HandFollow] Cache cleared — press Stop then Play to re-detect.");
         }
+
+        // Hotkey: clear locked vertical calibration so the next round re-runs the guided
+        // two-pose capture (場地調試用). Only the primary glove triggers the broadcast.
+        if (side == Side.Right && Input.GetKeyDown(recalibrateKey))
+        {
+            foreach (var hand in ActiveHands)
+                if (hand != null) hand.ResetCalibration();
+            Debug.Log("[HandFollow] Vertical calibration cleared — will re-guide next round.");
+        }
     }
+
 
     // ── Editor Tools: Right-click HandFollow component in Inspector ────
 #if UNITY_EDITOR

@@ -59,6 +59,27 @@ public class GameManager : MonoBehaviour
     [Tooltip("If calibration fails or times out, continue into the round instead of blocking the game.")]
     public bool allowRoundStartWhenCalibrationFails = true;
 
+    [Header("Guided vertical calibration (ONSITE two-point)")]
+    [Tooltip("啟用引導式兩點垂直校準：玩家先垂手(錄低錨點)再舉手(錄高錨點)，HandFollow 用呢兩點做 InverseLerp，徹底解決高炒畸變令上下調唔平衡。")]
+    public bool enableGuidedVerticalCalibration = true;
+    [Tooltip("STEP 1 低錨點（雙手自然垂下）採樣秒數。2 秒足夠錄到穩定極值。")]
+    [Range(0.5f, 5f)] public float calibLowAnchorDuration = 2f;
+    [Tooltip("STEP 2 高錨點（雙手舉到最高）採樣秒數。")]
+    [Range(0.5f, 5f)] public float calibHighAnchorDuration = 2f;
+    [Tooltip("校準完成『Ready!』閃示秒數，之後入 3-2-1 倒數。")]
+    [Range(0f, 2f)] public float calibDoneFlashDuration = 0.6f;
+
+    // ── Guided vertical calibration state (read-only, for HandFollow + ScoreUI) ──
+    public enum CalibStep { Idle, LowAnchor, HighAnchor, Done }
+    [Header("Guided calibration state (read-only)")]
+    public CalibStep calibStep = CalibStep.Idle;
+    [Tooltip("Current step sampling progress 0..1 (drives the on-screen alignment bar).")]
+    public float calibStepProgress01 = 0f;
+    [Tooltip("Current step countdown seconds remaining.")]
+    public float calibStepTimeLeft = 0f;
+    float _calibStepStartedAt;
+
+
     [Header("Ready pose debug")]
     public bool enableDebugReadySimulation = true;
     public KeyCode debugReadyKey = KeyCode.R;
@@ -194,10 +215,17 @@ public class GameManager : MonoBehaviour
         bool shouldCalibrate = requireStartupCalibration
                                && pose != null
                                && pose.ShouldRunStartupCalibration();
-        if (shouldCalibrate)
+        // Guided vertical calibration runs independently of the Kinect body-bounds
+        // calibration, so it still works even when ShouldRunStartupCalibration() is false
+        // (e.g. KINECT_UNITY_PLUGIN not defined). Only needs a PoseReceiver present.
+        bool shouldGuided = enableGuidedVerticalCalibration && pose != null;
+
+        if (shouldCalibrate || shouldGuided)
         {
-            pose.BeginStartupCalibration();
+            if (shouldCalibrate)
+                pose.BeginStartupCalibration();
             _calibrationStartedAt = Time.time;
+            BeginGuidedVerticalCalibration();
             state = State.Calibrating;
             return;
         }
@@ -205,6 +233,29 @@ public class GameManager : MonoBehaviour
         // No calibration needed — go straight to 3-2-1 countdown.
         EnterCountdown();
     }
+
+
+    void BeginGuidedVerticalCalibration()
+    {
+        if (!enableGuidedVerticalCalibration)
+        {
+            calibStep = CalibStep.Idle;
+            return;
+        }
+        calibStep = CalibStep.LowAnchor;
+        calibStepProgress01 = 0f;
+        calibStepTimeLeft = Mathf.Max(0.1f, calibLowAnchorDuration);
+        _calibStepStartedAt = Time.time;
+    }
+
+    void AdvanceCalibStep(CalibStep next, float duration)
+    {
+        calibStep = next;
+        calibStepProgress01 = 0f;
+        calibStepTimeLeft = Mathf.Max(0f, duration);
+        _calibStepStartedAt = Time.time;
+    }
+
 
     void EnterCountdown()
     {
@@ -229,6 +280,15 @@ public class GameManager : MonoBehaviour
             return;
         }
 
+        // ── Guided two-point vertical calibration (runs in parallel with body calibration) ──
+        // The guided routine fully owns the transition into Countdown when it finishes.
+        if (enableGuidedVerticalCalibration && calibStep != CalibStep.Idle)
+        {
+            UpdateGuidedVerticalCalibration();
+            return;
+        }
+
+
         if (pose.IsCalibrationComplete)
         {
             EnterCountdown();
@@ -247,6 +307,49 @@ public class GameManager : MonoBehaviour
                 ReturnToAttractReady();
         }
     }
+
+    void UpdateGuidedVerticalCalibration()
+    {
+        float stepDuration =
+            calibStep == CalibStep.LowAnchor  ? Mathf.Max(0.1f, calibLowAnchorDuration) :
+            calibStep == CalibStep.HighAnchor ? Mathf.Max(0.1f, calibHighAnchorDuration) :
+            Mathf.Max(0f, calibDoneFlashDuration);
+
+        float elapsed = Time.time - _calibStepStartedAt;
+        calibStepProgress01 = stepDuration > 0f ? Mathf.Clamp01(elapsed / stepDuration) : 1f;
+        calibStepTimeLeft = Mathf.Max(0f, stepDuration - elapsed);
+
+        // Feed live samples to both gloves during the active sampling steps.
+        if (calibStep == CalibStep.LowAnchor || calibStep == CalibStep.HighAnchor)
+        {
+            bool isLow = calibStep == CalibStep.LowAnchor;
+            foreach (var hand in HandFollow.ActiveHands)
+                if (hand != null) hand.CaptureCalibrationSample(isLow);
+        }
+
+        if (elapsed < stepDuration)
+            return;
+
+        // Step finished -> advance.
+        if (calibStep == CalibStep.LowAnchor)
+        {
+            AdvanceCalibStep(CalibStep.HighAnchor, calibHighAnchorDuration);
+        }
+        else if (calibStep == CalibStep.HighAnchor)
+        {
+            // Lock the captured low/high anchors on both gloves.
+            foreach (var hand in HandFollow.ActiveHands)
+                if (hand != null) hand.LockCalibration();
+            AdvanceCalibStep(CalibStep.Done, calibDoneFlashDuration);
+        }
+        else // Done flash finished -> start the round.
+        {
+            calibStep = CalibStep.Idle;
+            EnterCountdown();
+        }
+    }
+
+
 
     void EnterPlayingState()
     {

@@ -68,6 +68,10 @@ public class ScoreUI : MonoBehaviour
     // ──────────────────────────────────────────────────────────────
     // 頂部 HUD 排版
     // ──────────────────────────────────────────────────────────────
+    [Header("Agency HUD - Show/Hide")]
+    [Tooltip("Show or hide the Score and High Score boxes at the top of the screen.")]
+    public bool showHud = true;
+
     [Header("Agency HUD - Top Left (Score)")]
     [SerializeField, Range(0f, 0.5f)]  float scoreX        = 0.05f;
     [SerializeField, Range(0f, 0.5f)]  float scoreY        = 0.05f;
@@ -408,12 +412,23 @@ public class ScoreUI : MonoBehaviour
         return s;
     }
 
+    // Reference resolution for GUI Matrix scaling
+    static readonly Vector2 RefRes = new Vector2(2400f, 1400f);
+
     void OnGUI()
     {
         EnsureStyles();
         var gm = GameManager.Instance;
         var pr = PoseReceiver.Instance;
-        float W = Screen.width, H = Screen.height;
+
+        // ── GUI Matrix: scale all drawing to reference resolution 2400x1400 ──
+        float scaleX = Screen.width  / RefRes.x;
+        float scaleY = Screen.height / RefRes.y;
+        GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scaleX, scaleY, 1f));
+
+        // All drawing uses the virtual canvas size (2400 x 1400)
+        float W = RefRes.x;
+        float H = RefRes.y;
 
         GUI.DrawTexture(new Rect(0, 0, W, 90), _bgTex);
 
@@ -421,19 +436,22 @@ public class ScoreUI : MonoBehaviour
         {
             if (gm.score > _sessionHighScore) _sessionHighScore = gm.score;
 
-            // ── 左上：Score ──────────────────────────────────────
-            float sX = W * scoreX;
-            float sY = H * scoreY;
-            DrawHudBox(new Rect(sX, sY, scoreBoxWidth, 74),
-                labelScore, gm.score.ToString(), scoreFontSize);
+            if (showHud)
+            {
+                // ── 左上：Score ──────────────────────────────────────
+                float sX = W * scoreX;
+                float sY = H * scoreY;
+                DrawHudBox(new Rect(sX, sY, scoreBoxWidth, 74),
+                    labelScore, gm.score.ToString(), scoreFontSize);
 
-            // ── 右上：High Score ──────────────────────────────────
-            float rW = recordBoxWidth;
-            float rX = W * recordX - rW;
-            float rY = H * recordY;
-            DrawHudBox(new Rect(rX, rY, rW, 74),
-                $"{labelBest}  擋{gm.saves} 漏{gm.misses}",
-                _sessionHighScore.ToString(), recordFontSize);
+                // ── 右上：High Score ──────────────────────────────────
+                float rW = recordBoxWidth;
+                float rX = W * recordX - rW;
+                float rY = H * recordY;
+                DrawHudBox(new Rect(rX, rY, rW, 74),
+                    $"{labelBest}  擋{gm.saves} 漏{gm.misses}",
+                    _sessionHighScore.ToString(), recordFontSize);
+            }
 
             // ── 中上：計時進度條 ──────────────────────────────────
             float pct = gm.roundDuration > 0f ? gm.timeRemaining / gm.roundDuration : 0f;
@@ -792,7 +810,7 @@ public class ScoreUI : MonoBehaviour
     // ──────────────────────────────────────────────────────────────
     void DrawAttractReadyOverlay(GameManager gm)
     {
-        float W = Screen.width, H = Screen.height;
+        float W = RefRes.x, H = RefRes.y;
 
         float logoAlpha = 0.6f + 0.4f * Mathf.Sin(Time.time * 3f);
         DrawAgencyAnchored(agencyLogo,
@@ -842,7 +860,7 @@ public class ScoreUI : MonoBehaviour
     // ──────────────────────────────────────────────────────────────
     void DrawCountdownOverlay(GameManager gm)
     {
-        float W = Screen.width, H = Screen.height;
+        float W = RefRes.x, H = RefRes.y;
 
         int currentNum = Mathf.CeilToInt(Mathf.Max(0f, gm.countdownRemaining));
         if (currentNum != _lastCountdownNum && currentNum > 0)
@@ -913,7 +931,7 @@ public class ScoreUI : MonoBehaviour
     // ──────────────────────────────────────────────────────────────
     void DrawCalibrationOverlay(PoseReceiver pr)
     {
-        float W = Screen.width, H = Screen.height;
+        float W = RefRes.x, H = RefRes.y;
 
         // ── Guided two-point vertical calibration overlay (大字指示 + 對位 bar + 倒數) ──
         var gmCalib = GameManager.Instance;
@@ -1042,8 +1060,9 @@ public class ScoreUI : MonoBehaviour
         }
 
         // Alignment / sampling progress bar (對位 bar)
+        // Use W-relative sizing so it stays centred under GUI Matrix (W = 2400 virtual)
         float pct  = Mathf.Clamp01(gm.calibStepProgress01);
-        float barW = Mathf.Min(720f, W * 0.6f);
+        float barW = W * 0.50f;   // 50% of virtual canvas = nicely centred bar
         float barH = 36f;
         float barX = (W - barW) * 0.5f;
         float barY = H * 0.56f;
@@ -1051,9 +1070,9 @@ public class ScoreUI : MonoBehaviour
         GUI.DrawTexture(new Rect(barX, barY, barW, barH), _readyBgTex);
         GUI.DrawTexture(new Rect(barX, barY, barW * pct, barH), _readyFillTex);
 
-        // Countdown seconds (倒數)
+        // Countdown seconds (倒數) — centred using full W
         float secsLeft = Mathf.Max(0f, gm.calibStepTimeLeft);
-        GUI.Label(new Rect(barX, barY + barH + 6f, barW, 50f),
+        GUI.Label(new Rect(0, barY + barH + 6f, W, 50f),
             $"{Mathf.CeilToInt(secsLeft)}",
             Style(40, FontStyle.Bold, TextAnchor.MiddleCenter, Color.white));
 
@@ -1242,7 +1261,7 @@ public class ScoreUI : MonoBehaviour
     Rect CentredRect(float W, float xFraction, float yFraction, int fontSize)
     {
         float h = fontSize * 1.6f;
-        float y = Screen.height * yFraction - h * 0.5f;
+        float y = RefRes.y * yFraction - h * 0.5f;
         float x = W * (xFraction - 0.5f);   // shift so MiddleCenter anchor lands on xFraction
         return new Rect(x, y, W, h);
     }

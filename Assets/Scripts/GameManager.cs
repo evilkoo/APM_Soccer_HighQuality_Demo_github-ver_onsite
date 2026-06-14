@@ -242,9 +242,10 @@ public class GameManager : MonoBehaviour
             calibStep = CalibStep.Idle;
             return;
         }
-        calibStep = CalibStep.LowAnchor;
+        // Step1 = 舉手(HighAnchor)，Step2 = 放手(LowAnchor)
+        calibStep = CalibStep.HighAnchor;
         calibStepProgress01 = 0f;
-        calibStepTimeLeft = Mathf.Max(0.1f, calibLowAnchorDuration);
+        calibStepTimeLeft = Mathf.Max(0.1f, calibHighAnchorDuration);
         _calibStepStartedAt = Time.time;
     }
 
@@ -331,13 +332,14 @@ public class GameManager : MonoBehaviour
             return;
 
         // Step finished -> advance.
-        if (calibStep == CalibStep.LowAnchor)
+        // 順序：HighAnchor(舉手) → LowAnchor(放手) → Done
+        if (calibStep == CalibStep.HighAnchor)
         {
-            AdvanceCalibStep(CalibStep.HighAnchor, calibHighAnchorDuration);
+            AdvanceCalibStep(CalibStep.LowAnchor, calibLowAnchorDuration);
         }
-        else if (calibStep == CalibStep.HighAnchor)
+        else if (calibStep == CalibStep.LowAnchor)
         {
-            // Lock the captured low/high anchors on both gloves.
+            // 兩個錨點都錄完，Lock calibration
             foreach (var hand in HandFollow.ActiveHands)
                 if (hand != null) hand.LockCalibration();
             AdvanceCalibStep(CalibStep.Done, calibDoneFlashDuration);
@@ -368,6 +370,7 @@ public class GameManager : MonoBehaviour
         score += earned;
         saves++;
         if (SaveFX.Instance != null) SaveFX.Instance.OnSave(contactPoint, earned, combo);
+        if (GameAudioManager.Instance != null) GameAudioManager.Instance.OnSave();
     }
 
     public void RegisterSave(BallKind kind) => RegisterSave(kind, Vector3.zero);
@@ -377,6 +380,7 @@ public class GameManager : MonoBehaviour
         if (state != State.Playing) return;
         combo = 0; misses++;
         if (SaveFX.Instance != null) SaveFX.Instance.OnMiss();
+        if (GameAudioManager.Instance != null) GameAudioManager.Instance.OnMiss();
     }
 
     public string Grade()

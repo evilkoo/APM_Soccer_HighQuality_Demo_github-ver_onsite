@@ -33,13 +33,15 @@ public class NpcKickerSprite : MonoBehaviour
     [SerializeField] bool billboard = true;
 
     [Header("Decorative Ball (Method A)")]
+    [Tooltip("Show or hide the decorative ball at NPC feet. Uncheck to disable it completely.")]
+    [SerializeField] bool showDecorativeBall = true;
     [Tooltip("Prefab for the decorative static football sitting at NPC feet. " +
              "Leave null to use a plain white sphere fallback.")]
     [SerializeField] GameObject decorativeBallPrefab;
     [Tooltip("Position offset relative to this transform where the deco ball sits.")]
     [SerializeField] Vector3 decoBallOffset = new Vector3(0f, 0.15f, 0.3f);
     [Tooltip("Scale of the decorative ball.")]
-    [SerializeField] float decoBallScale = 0.45f;
+    [SerializeField] float decoBallScale = 0.15f;
 
     Camera _cam;
     Coroutine _animCoroutine;
@@ -64,14 +66,15 @@ public class NpcKickerSprite : MonoBehaviour
 
     void OnEnable()
     {
-        // Re-show deco ball whenever NPC becomes visible again
-        if (_decoBall != null)
+        // Re-show deco ball whenever NPC becomes visible again (only if enabled)
+        if (showDecorativeBall && _decoBall != null)
             _decoBall.SetActive(true);
     }
 
     // ── Decorative ball helpers ────────────────────────────────────────
     void SpawnDecoBall()
     {
+        if (!showDecorativeBall) return; // disabled by Inspector toggle
         if (_decoBall != null) return;   // already exists
 
         if (decorativeBallPrefab != null)

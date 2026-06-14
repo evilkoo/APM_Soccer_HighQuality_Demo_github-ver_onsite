@@ -1,5 +1,5 @@
 {
-    "dotnet.defaultSolution": "APM_Soccer_HighQuality_Demo_onsite.sln",
+    "dotnet.defaultSolution": "APM_Soccer_HighQuality_Demo_onsite-rev.sln",
     "dotnet.server.useOmnisharp": true,
     "omnisharp.useModernNet": false,
     "files.exclude": {

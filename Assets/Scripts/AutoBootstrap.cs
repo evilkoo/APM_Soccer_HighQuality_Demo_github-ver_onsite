@@ -198,7 +198,7 @@ public static class AutoBootstrap
             if (goal != null) hf.goalCenter = goal.transform;
         }
 
-        try { go.tag = "Hand"; } catch { }
+        TrySetTag(go, "Hand");
 
         var sc = go.GetComponent<SphereCollider>();
         if (sc == null) sc = go.AddComponent<SphereCollider>();
@@ -206,7 +206,7 @@ public static class AutoBootstrap
         sc.isTrigger = true;
 
         foreach (var t in go.GetComponentsInChildren<Transform>(true))
-            try { t.gameObject.tag = "Hand"; } catch { }
+            TrySetTag(t.gameObject, "Hand");
 
         Debug.Log($"[AutoBootstrap] Hand wired: {go.name} (side={hf.side}, play={hf.playWidth:0.##}x{hf.playHeight:0.##}, offset={hf.goalFrontOffset:0.##})");
     }
@@ -215,6 +215,23 @@ public static class AutoBootstrap
     // 【重要】此方法不再自動創建任何 NPC GameObject。
     // 3D ShooterNPC 已被 2D NpcKickerSprite (NPC_Kicker) 取代。
     // Hierarchy 中物件的啟用/停用狀態完全由設計師手動控制，代碼不得干涉。
+    /// <summary>
+    /// 安全設 tag：先確認 tag 已在 TagManager 定義，避免 Unity 內部 LogError。
+    /// </summary>
+    static void TrySetTag(GameObject go, string tag)
+    {
+        // GameObject.CompareTag 在 tag 未定義時會 throw，但不會 LogError。
+        // 用 try/catch 靜靜略過即可。
+        try
+        {
+            // 先測試 tag 是否已定義（CompareTag 會 throw TagUndefinedException）
+            go.CompareTag(tag);
+            // 定義了才設
+            go.tag = tag;
+        }
+        catch { /* tag 未定義，略過，不產生任何 Error log */ }
+    }
+
     static void SetupNPC()
     {
         var shooter = Object.FindObjectOfType<BallShooter>();

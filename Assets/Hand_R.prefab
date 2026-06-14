@@ -63,7 +63,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 10303, guid: 0000000000000000f000000000000000, type: 0}
+  - {fileID: 4855638414264437767, guid: e9fdb5732f6dad941be8274f1eebb305, type: 3}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -118,3 +118,59 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a61622b9be9fce43a97778e70076513, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  side: 1
+  autoConfigured: 0
+  depthZ: 4.5
+  horizontalGain: 3.2
+  verticalGain: 1.25
+  useGoalSpace: 1
+  goalCenter: {fileID: 0}
+  playWidth: 6
+  playHeight: 3.5
+  goalFrontOffset: 0.55
+  verticalCenter: 0
+  horizontalReachScale: 1.35
+  verticalReachScale: 1.3
+  clampToPlayZone: 1
+  useCameraViewportGoalMapping: 1
+  spreadBoost: 0
+  useBodyRelativeXMapping: 1
+  bodyCenterFollow: 1
+  bodyCenterDeadZone: 0.02
+  minBodyHalfSpan01: 0.12
+  maxBodyHalfSpan01: 0.28
+  bodySeparationGain: 1
+  useOnsiteCalibration: 0
+  onsiteMultiplierX: 2
+  onsiteMultiplierY: 3.5
+  zToYCompensation: 1.5
+  onsiteOffsetX: 0
+  onsiteOffsetY: 0
+  trackingSmoothing: 15
+  autoRange: 1
+  autoRangeMinReach: 0.25
+  autoRangeExpandLerp: 0.25
+  onsiteVerticalReachScale: 1.5
+  verticalCenterShift: 0
+  useGoalBoundingBox: 0
+  goalBoundsWidth: 6
+  goalBoundsHeight: 3.5
+  clampToGoalBounds: 0
+  boundingBoxFlipX: 1
+  boundingBoxFlipY: 0
+  sideReachYLift: 0
+  mirrorX: 1
+  maxTiltDeg: 30
+  tiltSpeed: 8
+  useWristRoll: 1
+  wristRollGain: 1
+  wristRollMax: 90
+  wristRollSpeed: 10
+  preserveSceneRotation: 1
+  fallbackToMouse: 1
+  forceMouseControl: 0
+  visualPositionOffset: {x: 0, y: 0, z: 0}
+  visualRotationOffset: {x: 0, y: 0, z: 0}
+  trackingRangeMultiplier: 1
+  calibAnchorMargin: 0.05
+  recalibrateKey: 99

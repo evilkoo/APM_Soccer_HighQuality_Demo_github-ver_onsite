@@ -249,16 +249,17 @@ public class BallShooter : MonoBehaviour
                 return;
             }
             GameObject go = Instantiate(ballPrefab, origin, Quaternion.identity);
-            go.transform.localScale = Vector3.one * 0.45f;
+            go.transform.localScale = Vector3.one * 0.06f;  // 更細
 
             if (kind == BallKind.Gold || kind == BallKind.Spin)
             {
                 Color tint = kind == BallKind.Gold ? new Color(1f, 0.82f, 0.2f)
                                                    : new Color(0.3f, 0.7f, 1.0f);
-                foreach (var mr in go.GetComponentsInChildren<MeshRenderer>())
+                // 2D Sprite version: tint SpriteRenderer instead of MeshRenderer
+                var sr = go.GetComponent<SpriteRenderer>();
+                if (sr != null)
                 {
-                    if (mr.material == null) continue;
-                    mr.material.color = tint;
+                    sr.color = tint;
                 }
             }
 
